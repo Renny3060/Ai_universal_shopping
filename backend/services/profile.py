@@ -25,6 +25,7 @@ class ProfilePrefs(BaseModel):
     default_max_budget: Optional[float] = None
     email_alerts: bool = False                # opt-in explícito: só se recebe email se o utilizador o ativar
     language: str = ""                        # "" = a do browser; pt, en ou es
+    auth_sub: str = ""                        # identificador estável da conta no fornecedor de login (iss|sub); ver check_subject
 
     @field_validator("regions")
     @classmethod
@@ -135,6 +136,21 @@ def _row(db: Session, owner: str = LOCAL_OWNER) -> UserProfile:
         db.add(row)
         db.flush()
     return row
+
+
+def check_subject(db: Session, owner: str, subject: str) -> bool:
+    """O email pode passar a ser de outra pessoa (domínio expirado, conta recriada); o `sub` do fornecedor não. Na 1.ª entrada
+    guarda-se; depois só entra quem tiver o mesmo. Sem `sub` (modo local, sem login) não há nada a verificar."""
+    if not subject:
+        return True
+    row = _row(db, owner)
+    prefs = dict(row.preferences or {})
+    if not prefs.get("auth_sub"):
+        prefs["auth_sub"] = subject
+        row.preferences = prefs
+        db.commit()
+        return True
+    return prefs["auth_sub"] == subject
 
 
 def get_profile(db: Session, owner: str = LOCAL_OWNER) -> ProfileData:

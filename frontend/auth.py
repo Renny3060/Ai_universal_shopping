@@ -22,6 +22,7 @@ class Identity:
     owner: Optional[str]                 # None = sem acesso
     reason: str = ""
     email: Optional[str] = None
+    subject: str = ""                    # `iss|sub` do fornecedor de login (identificador estável)
 
 
 def normalize_email(email) -> Optional[str]:
@@ -67,5 +68,10 @@ def current_identity() -> Identity:
     user = getattr(st, "user", None)
     logged = bool(getattr(user, "is_logged_in", False))
     get = (lambda k: user.get(k)) if user is not None and hasattr(user, "get") else (lambda k: None)
-    return resolve_identity(settings.auth_required, logged, get("email") if logged else None,
-                            get("email_verified") if logged else None, settings.allowed_email_set)
+    ident = resolve_identity(settings.auth_required, logged, get("email") if logged else None,
+                             get("email_verified") if logged else None, settings.allowed_email_set)
+    if logged and ident.owner:
+        import dataclasses
+        sub = get("sub")
+        ident = dataclasses.replace(ident, subject=f"{get('iss') or ''}|{sub}" if sub else "")
+    return ident

@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 class FakeUser:
     def __init__(self, email, verified=True):
         self.is_logged_in = email is not None
-        self._d = {"email": email, "email_verified": verified}
+        self._d = {"email": email, "email_verified": verified, "sub": os.environ.get("TEST_USER_SUB") or (f"sub-{email}" if email else None), "iss": "https://teste"}
 
     def get(self, key, default=None):
         return self._d.get(key, default)

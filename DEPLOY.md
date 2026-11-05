@@ -117,3 +117,24 @@ Pendente por natureza: o uvicorn confia em `X-Forwarded-For` de 127.0.0.1 por de
 - **Redirecionamentos (média):** cada salto valida-se (https, endereço público) ANTES de ser pedido; IPv6 com IPv4 embutido (NAT64, 6to4, Teredo) é tratado como o IPv4.
 - **`PATCH /profile` (média):** só aceita campos do perfil; `owner` e outros são recusados (422).
 - **Ainda recomendado, não feito:** bloquear à saída (firewall do anfitrião) as redes privadas e o endereço de metadados da cloud para os contentores; pôr o scraping num serviço separado sem base de dados nem `secrets.toml`; limites de pedidos nas ações caras da interface (atualizar preços, confirmar stock, verificar), orçamento de APIs pagas por conta, purga periódica do histórico no contentor de alertas, `secrets.toml` montado só no contentor `app`.
+
+### Bloquear a saída para redes privadas (recomendado no servidor)
+
+A app já recusa endereços internos, mas a defesa em profundidade é do anfitrião: os contentores não têm de poder chegar à rede
+interna nem ao endereço de metadados da cloud. No servidor Linux (substitui `br-xxxx` pela rede do projeto, `docker network ls`):
+
+```bash
+# regras na cadeia DOCKER-USER (corre antes das regras do Docker); guarda-as com iptables-persistent
+for NET in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do
+  sudo iptables -I DOCKER-USER -i br-xxxx -d $NET -j REJECT
+done
+sudo iptables -I DOCKER-USER -i br-xxxx -d 172.18.0.0/16 -j ACCEPT   # volta a permitir a própria rede do projeto (ajusta o intervalo)
+```
+
+Em fornecedores com firewall próprio (Hetzner, DigitalOcean...) faz o mesmo na consola, em «regras de saída».
+
+### Conta ligada ao fornecedor de login
+
+Na 1.ª entrada a conta guarda o `iss|sub` do fornecedor; um email que passe a ser de outra pessoa (domínio expirado, conta recriada)
+deixa de herdar os dados antigos e vê «Este email está associado a outra identidade». Para o administrador mudar de fornecedor ou
+recuperar uma conta, apaga `auth_sub` das preferências desse perfil na base de dados.

@@ -16,6 +16,7 @@ from backend.services.site_security import host_is_public
 
 MIN_BYTES = 1500          # abaixo disto é uma página de erro/bloqueio, não uma listagem
 DEFAULT_TIMEOUT = 8.0
+MAX_BYTES = 5_000_000      # uma página de loja não passa disto: acima é erro ou ataque (esgotaria a memória)
 
 
 class BlockedAddress(httpx.RequestError):
@@ -61,22 +62,31 @@ def fetch_http(url: str, country: str = "PT", timeout: float = DEFAULT_TIMEOUT,
     """HTML (ou JSON de uma API) por HTTP simples. Levanta HttpFetchError se não for utilizável.
     headers: cabeçalhos a juntar/substituir (ex.: Accept: application/json para APIs de plataformas)."""
     try:
-        resp = _get_client().get(url, headers={**browser_headers(country), **(headers or {})}, timeout=timeout)
+        with _get_client().stream("GET", url, headers={**browser_headers(country), **(headers or {})}, timeout=timeout) as resp:
+            status = resp.status_code
+            if status >= 400:
+                raise HttpFetchError(f"HTTP {status}", status)
+            ctype = resp.headers.get("content-type", "")
+            if ctype and "html" not in ctype and "xml" not in ctype and "json" not in ctype:
+                raise HttpFetchError(f"tipo inesperado: {ctype}", status)
+            declared = resp.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > MAX_BYTES:
+                raise HttpFetchError(f"resposta demasiado grande ({declared} bytes)", status)
+            buf = bytearray()
+            for chunk in resp.iter_bytes():                  # lê aos poucos e pára no limite, em vez de carregar tudo
+                buf += chunk
+                if len(buf) > MAX_BYTES:
+                    raise HttpFetchError(f"resposta demasiado grande (> {MAX_BYTES} bytes)", status)
+            html = bytes(buf).decode(resp.encoding or "utf-8", errors="replace")
     except BlockedAddress as e:
         raise BlockedHostError(str(e)) from e                 # NÃO é "o pedido simples não serviu": o chamador não pode tentar o browser
     except httpx.HTTPError as e:
         raise HttpFetchError(f"{type(e).__name__}: {e}") from e
-    if resp.status_code >= 400:
-        raise HttpFetchError(f"HTTP {resp.status_code}", resp.status_code)
-    ctype = resp.headers.get("content-type", "")
-    if ctype and "html" not in ctype and "xml" not in ctype and "json" not in ctype:
-        raise HttpFetchError(f"tipo inesperado: {ctype}", resp.status_code)
-    html = resp.text
     if len(html) < MIN_BYTES and "json" not in ctype:        # respostas JSON de APIs podem ser curtas
-        raise HttpFetchError(f"página demasiado pequena ({len(html)} bytes)", resp.status_code)
+        raise HttpFetchError(f"página demasiado pequena ({len(html)} bytes)", status)
     reason = detect_block(html)
     if reason:
-        raise HttpFetchError(f"bloqueio: {reason}", resp.status_code)
+        raise HttpFetchError(f"bloqueio: {reason}", status)
     return html
 
 

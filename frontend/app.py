@@ -53,7 +53,7 @@ from backend.services.price_context import contexts_for
 from backend.services.price_refresh import refresh_favorites
 from backend.services.limits import check_action, check_search, search_slot
 from backend.services.privacy import delete_user_data, export_user_data
-from backend.services.profile import ProfileError, get_profile, update_profile
+from backend.services.profile import ProfileError, check_subject, get_profile, update_profile
 from backend.services.search_log import log_search, purge_old, recent_searches
 from backend.services.site_security import BLOCK, check_site, pre_order_checklist
 from backend.services.store_overview import store_overview
@@ -92,6 +92,9 @@ def _startup() -> bool:
     ensure_schema()
     with SessionLocal() as db:
         purge_old(db, settings.search_log_retention_days)
+    import logging
+    for w in settings.production_warnings():                       # o operador vê-os nos registos do contentor
+        logging.getLogger("uas.config").warning(w)
     return True
 
 
@@ -127,6 +130,16 @@ if _ident.owner is None:
             st.button(t("Terminar sessão e tentar com outra conta"), on_click=st.logout)
     st.markdown(ui.footer_html(settings.site_base_url, settings.operator_name, settings.contact_email), unsafe_allow_html=True)
     st.stop()
+_bind = (st.get_option("server.address") or "").strip()
+if not settings.auth_required and _bind not in ("", "127.0.0.1", "localhost", "::1"):
+    st.error(t("Esta app só pode ficar acessível na rede com o início de sessão ativo (AUTH_REQUIRED=true): sem ele todos partilhariam os mesmos dados."))
+    st.stop()
+if settings.auth_required:
+    with SessionLocal() as _db:
+        _subject_ok = check_subject(_db, _ident.owner, _ident.subject)
+    if not _subject_ok:
+        st.error(t("Este email está associado a outra identidade do fornecedor de login. Contacta o administrador."))
+        st.stop()
 OWNER = _ident.owner                           # dono dos dados nesta sessão: "local" em modo local, o email verificado em produção
 
 PAGE_SIZE = 12

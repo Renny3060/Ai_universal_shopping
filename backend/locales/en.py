@@ -248,6 +248,8 @@ CATALOG = {
     "Esta conta ainda não tem acesso. O site está em beta fechado: pede um convite.": "This account does not have access yet. The site is in closed beta: ask for an invitation.",
     "O fornecedor de login não partilhou um email válido, por isso não foi possível criar a tua conta.": "The sign-in provider did not share a valid email, so your account could not be created.",
     "Mais barato": "Cheapest",
+    "Esta app só pode ficar acessível na rede com o início de sessão ativo (AUTH_REQUIRED=true): sem ele todos partilhariam os mesmos dados.": "This app can only be reachable over the network with sign-in enabled (AUTH_REQUIRED=true): without it everyone would share the same data.",
+    "Este email está associado a outra identidade do fornecedor de login. Contacta o administrador.": "This email is linked to a different sign-in identity. Please contact the administrator.",
     "Preço-alvo atualizado.": "Target price updated.",
     "Removido dos favoritos.": "Removed from favourites.",
     "Score": "Score",

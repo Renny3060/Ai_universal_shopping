@@ -31,12 +31,19 @@ COMMON_PATTERNS = (
 _TERM_PLACEHOLDERS = re.compile(r"\{(?:search_term_string|searchTerms|search_term|query|q|term|keywords?|s)\??\}", re.I)
 
 
+def _only_q_braces(url: Optional[str]) -> Optional[str]:
+    """Os modelos passam por str.format: um site não pode meter lá {x.__class__} nem {chaves} soltas. Só {q} é aceite."""
+    if url is None:
+        return None
+    return url if "{" not in url.replace(PLACEHOLDER, "") and "}" not in url.replace(PLACEHOLDER, "") else None
+
+
 def _to_template(raw: str, base_url: str) -> Optional[str]:
     """URL com o marcador do site -> modelo com {q}. None se não tem marcador reconhecível."""
     if not _TERM_PLACEHOLDERS.search(raw):
         return None
     url = urljoin(base_url, _TERM_PLACEHOLDERS.sub(PLACEHOLDER, raw))
-    return url if urlsplit(url).scheme in ("http", "https") else None
+    return _only_q_braces(url) if urlsplit(url).scheme in ("http", "https") else None
 
 
 def template_from_jsonld(html: str, base_url: str) -> Optional[str]:
@@ -110,12 +117,12 @@ def template_from_form(html: str, base_url: str) -> Optional[str]:
         action = urljoin(base_url, form.get("action") or "")
         if urlsplit(action).scheme not in ("http", "https"):
             continue
-        params = [f"{field}={PLACEHOLDER}"]
+        params = [f"{quote_plus(field)}={PLACEHOLDER}"]
         for inp in form.find_all("input", type="hidden"):
             if inp.get("name") and inp.get("value") is not None:
                 params.append(f"{quote_plus(inp['name'])}={quote_plus(inp['value'])}")
         sep = "&" if "?" in action else "?"
-        return action + sep + "&".join(params)
+        return _only_q_braces(action + sep + "&".join(params))
     return None
 
 
