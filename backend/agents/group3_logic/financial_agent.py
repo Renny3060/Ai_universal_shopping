@@ -17,6 +17,8 @@ def apply_costs(results: list[ProductResult], store_cfgs: dict) -> list[RankedPr
                 shipping = 0.0
             elif flat is not None:
                 shipping = float(flat)
+        if cfg.get("digital"):
+            shipping = 0.0                      # produto digital: sem portes
         if shipping is None:
             warnings.append("Portes desconhecidos (não incluídos no total).")
 

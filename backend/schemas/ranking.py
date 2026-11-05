@@ -13,6 +13,15 @@ class RankedProduct(BaseModel):
     category: Optional[str] = None
     score: float = 0.0
     warnings: list[str] = Field(default_factory=list)
+    # Preenchidos pelo passo de enriquecimento (Grupo 3). None = não calculado/desconhecido.
+    warranty_months: Optional[int] = None
+    warranty_estimated: bool = False
+    delivery_days: Optional[int] = None
+    delivery_estimated: bool = False
+    ships_from: Optional[str] = None
+    store_region: Optional[str] = None
+    vendor_risk: Optional[str] = None
+    vendor_note: Optional[str] = None
 
 
 class RejectedProduct(BaseModel):

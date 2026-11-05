@@ -36,7 +36,7 @@ _MAX_KW = re.compile(
 _MAX_CUR = re.compile(r"(?<![\d.,])" + _NUM + r"\s*" + _CUR, re.I)
 
 # ---------- requisitos numéricos ----------
-_SZ = r"(\d+(?:[.,]\d+)?)\s*(gb|go|tb)"
+_SZ = r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(gb|go|tb)"      # lookbehind: o número começa onde começa, senão 4000 dígitos custavam segundos (ReDoS)
 _VRAM = re.compile(rf"{_SZ}\s*(?:de\s+)?(?:(vram)|gddr\d?x?)\b", re.I)
 _RAM_1 = re.compile(rf"{_SZ}\s*(?:de\s+)?(?:mem[óo]ria\s+)?(ram)\b", re.I)
 _RAM_2 = re.compile(rf"\b(ram)\s*(?:de\s+)?{_SZ}", re.I)

@@ -34,6 +34,10 @@ class UserContext(BaseModel):
     country: str
     currency: str
     excluded_stores: list[str] = Field(default_factory=list)
+    postal_code: Optional[str] = None
+    regions: list[str] = Field(default_factory=list)          # vazio = todas as regiões de lojas
+    max_delivery_days: Optional[int] = None
+    min_warranty_months: Optional[int] = None
 
 
 class EnrichedQuery(BaseModel):

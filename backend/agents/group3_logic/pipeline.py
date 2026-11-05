@@ -4,6 +4,7 @@ from backend.agents.group2_search.stores import STORES
 from backend.agents.group3_logic.categories import infer_wanted_category
 from backend.agents.group3_logic.book_rules import mark_books
 from backend.agents.group3_logic.dedupe import dedupe
+from backend.agents.group3_logic.enrichment import enrich
 from backend.agents.group3_logic.financial_agent import apply_costs
 from backend.agents.group3_logic.outliers import split_outliers
 from backend.agents.group1_input.request_parser import ParsedRequest
@@ -27,14 +28,16 @@ def run_group3(
     vertical: Optional[str] = None,
     min_price: Optional[float] = None,
     request: Optional[ParsedRequest] = None,
+    user_country: str = "PT",
 ) -> tuple[list[RankedProduct], list[RejectedProduct], Optional[str]]:
     items = apply_costs(results, STORES)                    # Agente 13
+    items = enrich(items, STORES, user_country)             # garantia, prazo, vendedor (Pilares 3 e 4)
 
     safe: list[RankedProduct] = []                          # Agente 14
     unsafe: list[RejectedProduct] = []
     for item in items:
         cfg = STORES.get(item.product.store, {})
-        check = check_url(item.product.url, cfg.get("base_url"), cfg.get("extra_domains"))
+        check = check_url(item.product.url, cfg.get("base_url") if not cfg.get("any_domain") else None, cfg.get("extra_domains"))   # any_domain: agregadores (Google Shopping) apontam para muitas lojas
         if check.ok:
             safe.append(item)
         else:
@@ -60,7 +63,7 @@ def run_group3(
     if wanted:                      # só com categoria conhecida (hardware); carros etc. variam demais
         ok, outliers = split_outliers(ok)
     penalties = {n: c["rank_penalty"] for n, c in STORES.items() if c.get("rank_penalty")} if wanted else None
-    ranked = rank(ok, sort, penalties)                      # Agente 15
+    ranked = rank(ok, sort, penalties, wanted_text)                      # Agente 15
     if request:
         ranked = apply_soft_preferences(ranked, request, sort)
     return ranked, unsafe + not_item + from_request + rejected + parts + outliers, wanted

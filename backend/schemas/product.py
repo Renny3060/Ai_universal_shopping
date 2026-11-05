@@ -18,3 +18,7 @@ class ProductResult(BaseModel):
     origin_country: Optional[str] = None
     condition: str = "new"
     in_stock: bool = True
+    original_price: Optional[float] = None     # preço na moeda da loja, se foi convertido para EUR
+    original_currency: Optional[str] = None
+    delivery_days: Optional[int] = None      # prazo indicado pela loja, se houver
+    warranty_months: Optional[int] = None   # garantia indicada pela loja, se houver

@@ -41,9 +41,28 @@ _MERCH_WORDS = [
 # Escala de modelos: 1:18, 1/24, 1:43... (não apanha 16:9 nem 21:9)
 _SCALE = re.compile(r"(?<![\d:/])1\s?[:/]\s?(?:8|10|12|14|16|18|20|24|32|36|43|64|87)(?![\d])")
 
+# Peças de substituição e componentes soltos de outro artigo. Só marcadores INEQUÍVOCOS: "ventoinha"
+# ou "cooler" sozinhos aparecem em placas gráficas verdadeiras ("Dual Fan", "3 ventoinhas").
+_PARTS_WORDS = [
+    "substituicao", "reposicao", "replacement", "repuesto", "recambio",
+    "remplacement", "ersatz", "spare part", "spare parts", "pecas de reposicao", "peca de reposicao",
+    "backplate", "back plate", "thermal pad", "thermal pads", "pasta termica", "waterblock",
+    "water block", "bloco de agua", "shroud", "riser cable", "bracket",
+]
+
+# Consumíveis vendidos como "de substituição" (tinteiros, filtros, baterias): quem os procura quer-los.
+_CONSUMABLE_WORDS = [
+    "tinteiro", "tinteiros", "toner", "cartucho", "cartuchos", "cartridge", "cartridges", "ink",
+    "filtro", "filtros", "filter", "filters", "bateria", "baterias", "battery", "pilha", "pilhas",
+    "lamina", "laminas", "blade", "blades", "escova", "escovas", "brush", "lampada", "lampadas", "bulb",
+]
+# A peça de substituição só é rejeitada em tecnologia: em carros e motos as peças são o que se procura.
+_PARTS_LABEL = "peça de substituição"
+
 _GROUPS = [
     ("brinquedo ou miniatura", _TOY_WORDS),
     ("merchandising", _MERCH_WORDS),
+    ("peça de substituição", _PARTS_WORDS),
 ]
 
 
@@ -92,6 +111,10 @@ def _non_item_reason(title_norm: str, query_norm: str, vertical: Optional[str]) 
     if vertical == "general":
         return None
     for label, words in _GROUPS:
+        if label == _PARTS_LABEL and (
+            vertical in ("cars", "moto") or any(_word_in(title_norm, c) for c in _CONSUMABLE_WORDS)
+        ):
+            continue
         for w in words:
             if _word_in(title_norm, w) and not _asks_for(query_norm, w):
                 return f"{label} (\"{w}\")"
