@@ -86,7 +86,7 @@ def t_dyn(msg):
     valores no meio. Procura primeiro uma tradução exata e depois um modelo (backend/locales/patterns.py); se nada serve,
     devolve o texto como está (português), nunca um erro."""
     lang = _lang.get()
-    if lang == DEFAULT_LANGUAGE or not isinstance(msg, str) or not msg:
+    if lang == DEFAULT_LANGUAGE or not isinstance(msg, str) or not msg or len(msg) > 500:        # texto enorme: sem modelos (custaria CPU)
         return msg
     cat = _catalog(lang)
     if msg in cat:

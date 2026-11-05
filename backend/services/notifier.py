@@ -59,6 +59,15 @@ def send_email(to: str, subject: str, body: str) -> None:
         raise NotifierError(f"Falha ao enviar email: {e}") from e
 
 
+def purge_alert_log(db: Session, days: int = 90, now: Optional[datetime] = None) -> int:
+    """Apaga o registo de alertas enviados com mais de `days` dias (já não serve para evitar repetições)."""
+    from sqlalchemy import delete
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+    n = db.execute(delete(AlertSent).where(AlertSent.sent_at < cutoff)).rowcount or 0
+    db.commit()
+    return n
+
+
 def _already_sent(db: Session, owner: str, alert: Alert, now: datetime) -> bool:
     since = now - timedelta(days=RESEND_AFTER_DAYS)
     for row in db.scalars(select(AlertSent).where(AlertSent.owner == owner, AlertSent.favorite_id == alert.favorite_id,

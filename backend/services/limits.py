@@ -53,6 +53,13 @@ class SlidingWindowLimiter:
 
 _search_limiter = SlidingWindowLimiter()
 _api_limiter = SlidingWindowLimiter()
+_action_limiter = SlidingWindowLimiter()
+
+
+def check_action(owner: str, action: str, now: Optional[float] = None) -> Decision:
+    """Limite das ações caras da interface (abrem páginas de lojas, browser, DNS/TLS): por conta e por ação, em 10 minutos."""
+    d = _action_limiter.check(f"{action}:{owner}", settings.rate_action_per_10min, 600, now)
+    return d if d.ok else Decision(False, d.retry_after_s, "Demasiadas ações seguidas.")
 
 
 def check_search(owner: str, now: Optional[float] = None) -> Decision:

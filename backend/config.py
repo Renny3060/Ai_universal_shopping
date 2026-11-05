@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     # ---------- Modo de funcionamento ----------
     environment: str = "local"       # "local" (um utilizador, sem login) ou "production" (site público)
     auth_required: bool = False      # True: exige login (OIDC via st.login); cada utilizador só vê os seus dados
+    rate_action_per_10min: int = 6    # ações caras da interface por conta (atualizar preços, confirmar stock, verificar loja); 0 = sem limite
     secrets_file: str = ""            # vazio = .streamlit/secrets.toml (credenciais do login; ver DEPLOY.md)
     disabled_stores: str = ""        # lojas a retirar de TODAS as pesquisas (pedido de remoção, litígio): chaves separadas por vírgulas
     allowed_emails: str = ""         # lista separada por vírgulas; vazio = qualquer conta verificada (beta fechado: preencher)

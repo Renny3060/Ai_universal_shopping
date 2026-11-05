@@ -51,7 +51,7 @@ from backend.services.favorites import (
 )
 from backend.services.price_context import contexts_for
 from backend.services.price_refresh import refresh_favorites
-from backend.services.limits import check_search, search_slot
+from backend.services.limits import check_action, check_search, search_slot
 from backend.services.privacy import delete_user_data, export_user_data
 from backend.services.profile import ProfileError, get_profile, update_profile
 from backend.services.search_log import log_search, purge_old, recent_searches
@@ -164,6 +164,14 @@ def _remove_fav(fav_id: int) -> None:
     st.session_state["fav_msg"] = ("success", "Removido dos favoritos.")
 
 
+def _allowed(action: str) -> bool:
+    """Ações caras da interface têm limite por conta (as lojas e o servidor não pagam o abuso de uma só pessoa)."""
+    d = check_action(OWNER, action)
+    if not d.ok:
+        st.warning(t_dyn(d.reason) + " " + t("Tenta de novo daqui a {s} segundos.", s=d.retry_after_s))
+    return d.ok
+
+
 def _clear_cache() -> None:
     with SessionLocal() as db:
         n = clear_search_cache(db)
@@ -208,10 +216,10 @@ def render_tray(selected_items: list) -> None:
 
         chosen_item = selected_items[0]
         chosen = chosen_item.product
-        st.caption(chosen.title)
+        st.caption(ui.md_escape(chosen.title))
         s1, s2 = st.columns(2)
         for col, label, mode in ((s1, t("🔒 Verificar e abrir a loja"), "open"), (s2, t("🛒 Verificar antes de encomendar"), "order")):
-            if col.button(label, key=f"sec_{mode}", width="stretch"):
+            if col.button(label, key=f"sec_{mode}", width="stretch") and _allowed("check"):
                 cfg = STORES.get(chosen.store)
                 with st.spinner(t("A verificar o site...")):
                     chk = check_site(chosen.url, cfg) if mode == "open" else pre_order_checklist(chosen_item, cfg)
@@ -303,7 +311,7 @@ with st.sidebar:
         with SessionLocal() as _db:
             update_profile(_db, owner=OWNER, excluded_stores=list(excluded))
 
-    use_cache = st.checkbox(t("Usar cache (mais rápido)"), value=True)
+    use_cache = st.checkbox(t("Usar cache (mais rápido)"), value=True) if not settings.auth_required else True    # em produção a cache é sempre usada: forçar scraping novo gastaria o orçamento das APIs de todos
     vertical_choice = st.selectbox(t("Tipo de pesquisa"), ["auto", "all", "tech", "general", "cars", "moto"],
                                    format_func=lambda v: {"auto": t("Automático"), "all": t("Todas as lojas")}.get(v, v))
     store_box = st.container()      # preenchida no fim do script, com o resultado da pesquisa atual
@@ -336,7 +344,8 @@ with st.sidebar:
     st.markdown(ui.status_line_html(t("{n} lojas ligadas", n=len(STORES)), True,
                                     t("{p} produtos e {h} preços guardados neste computador", p=_cs["products"], h=_cs["price_points"])),
                 unsafe_allow_html=True)
-    st.button(t("Limpar cache de pesquisas ({n})", n=_cs["entries"]), on_click=_clear_cache, width="stretch")
+    if not settings.auth_required:                       # a cache é partilhada por todas as contas: só se limpa em modo local
+        st.button(t("Limpar cache de pesquisas ({n})", n=_cs["entries"]), on_click=_clear_cache, width="stretch")
     if "toast" in st.session_state:
         _toast = st.session_state.pop("toast")
         st.toast(t(_toast[0], n=_toast[1]) if isinstance(_toast, tuple) else t(_toast))
@@ -523,7 +532,7 @@ with tab_search:
             _t3.download_button(t("Exportar para Excel (CSV)"), data=rows_to_csv(rows).encode("utf-8-sig"),
                                 file_name=f"{slugify(term) or 'pesquisa'}.csv", mime="text/csv", width="stretch")
             _t4.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
-            if _t4.button(t("🔎 Confirmar stock e portes (10 primeiros)"), width="stretch"):
+            if _t4.button(t("🔎 Confirmar stock e portes (10 primeiros)"), width="stretch") and _allowed("facts"):
                 with st.spinner(t("A abrir as páginas dos produtos...")):
                     _found, _errs = gather_facts(ranked, STORES, top=10)
                 st.session_state.setdefault("facts", {}).update(_found)
@@ -641,13 +650,13 @@ with tab_fav:
                                    format_func=lambda f: t("Todas") if f == "*" else f) or "*"
     with SessionLocal() as db:
         _favs = list_favorites(db, None if _folder == "*" else _folder, owner=OWNER)
-        _hist = favorite_histories(db, [f.id for f in _favs])
+        _hist = favorite_histories(db, [f.id for f in _favs], owner=OWNER)
 
     _kind, _msg = st.session_state.pop("fav_msg", (None, None))
     if _msg:
         (st.success if _kind == "success" else st.error)(t_dyn(_msg))
 
-    if st.button(t("🔄 Atualizar preços agora"), key="refresh_favs"):
+    if st.button(t("🔄 Atualizar preços agora"), key="refresh_favs") and _allowed("refresh"):
         with st.spinner(t("A abrir a página de cada favorito...")):
             with SessionLocal() as _db:
                 _r = refresh_favorites(_db, owner=OWNER)
@@ -660,7 +669,7 @@ with tab_fav:
     if _alerts:
         st.markdown("#### " + t("Alertas"))
         for a in _alerts:
-            line = f"**{a.title[:70].strip()}** ({a.store}): {t_dyn(a.message)}"
+            line = f"**{ui.md_escape(a.title[:70].strip())}** ({ui.md_escape(a.store)}): {t_dyn(a.message)}"
             if a.kind == "suspicious_promo":
                 st.warning("⚠️ " + line)
             elif a.kind == "target_reached":

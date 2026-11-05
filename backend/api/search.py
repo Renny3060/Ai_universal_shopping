@@ -9,7 +9,9 @@ from backend.agents.group4_output.filters import (
     SORT_OPTIONS, FilterSpec, apply_filters, available_options, sort_items,
 )
 from backend.agents.group4_output.ui_formatter import rejected_rows, to_rows
+from backend.config import settings
 from backend.db.database import get_db
+from backend.services.limits import search_slot
 from backend.schemas.ranking import RankedProduct
 from backend.services.profile import get_profile
 from backend.services.search_service import run_search
@@ -37,7 +39,7 @@ class FilterIn(BaseModel):
 
 
 class SearchIn(BaseModel):
-    text: str = Field(min_length=1, description="Pedido em linguagem natural, sem limite de tamanho.")
+    text: str = Field(min_length=1, max_length=settings.max_query_chars, description="Pedido em linguagem natural.")
     sort: str = "best_value"
     vertical: Optional[str] = "auto"
     use_cache: bool = True
@@ -58,11 +60,14 @@ def search(body: SearchIn, db: Session = Depends(get_db)) -> dict:
     db.commit()
     regions = body.regions if body.regions is not None else profile.prefs.regions
     try:
-        out = run_search(
-            body.text, user_country=profile.country, excluded=profile.excluded_stores,
-            regions=regions, vertical=body.vertical, use_cache=body.use_cache,
-            sort="cheapest" if body.sort == "cheapest" else "best_value",
-        )
+        with search_slot() as got:
+            if not got:
+                raise HTTPException(status_code=503, detail="Servidor ocupado com outras pesquisas. Tenta de novo daqui a instantes.")
+            out = run_search(
+                body.text, user_country=profile.country, excluded=profile.excluded_stores,
+                regions=regions, vertical=body.vertical, use_cache=body.use_cache,
+                sort="cheapest" if body.sort == "cheapest" else "best_value",
+            )
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
@@ -107,5 +112,8 @@ def refine(body: RefineIn) -> dict:
     """Stock em tempo real, portes e prazo reais dos `top` primeiros (abre a página de cada produto)."""
     from backend.agents.group2_search.stores import STORES
     from backend.agents.group3_logic.refine import refine_top
-    items, errors = refine_top(body.items, STORES, top=body.top)
+    with search_slot() as got:
+        if not got:
+            raise HTTPException(status_code=503, detail="Servidor ocupado com outras pesquisas. Tenta de novo daqui a instantes.")
+        items, errors = refine_top(body.items, STORES, top=body.top)
     return {"results": [i.model_dump() for i in items], "rows": to_rows(items), "errors": errors}

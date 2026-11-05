@@ -153,16 +153,19 @@ def list_favorites(db: Session, folder_name: Optional[str] = None, owner: str = 
     return items
 
 
-def favorite_histories(db: Session, favorite_ids: list[int]) -> dict[int, list[float]]:
+def favorite_histories(db: Session, favorite_ids: list[int], owner: Optional[str] = None) -> dict[int, list[float]]:
     """Preços registados de cada favorito, do mais antigo para o mais recente (para o gráfico de cada cartão)."""
     if not favorite_ids:
         return {}
-    rows = db.execute(
+    query = (
         select(Favorite.id, PriceHistory.price)
         .join(PriceHistory, PriceHistory.product_id == Favorite.product_id)
         .where(Favorite.id.in_(favorite_ids))
         .order_by(PriceHistory.recorded_at)
-    ).all()
+    )
+    if owner is not None:                                   # defesa em profundidade: nunca devolve o histórico de favoritos alheios
+        query = query.join(FavoriteFolder, FavoriteFolder.id == Favorite.folder_id).where(FavoriteFolder.owner == owner)
+    rows = db.execute(query).all()
     out: dict[int, list[float]] = {}
     for fid, price in rows:
         out.setdefault(fid, []).append(price)

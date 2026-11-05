@@ -17,7 +17,6 @@ x-app-common: &app-common
   volumes:
     - appdata:/app/data
     - sitedist:/app/site/dist
-    - ./secrets.toml:/app/.streamlit/secrets.toml:ro
   security_opt:
     - no-new-privileges:true
   cap_drop:
@@ -31,6 +30,11 @@ x-app-common: &app-common
 services:
   app:
     <<: *app-common
+    volumes:
+      - appdata:/app/data
+      - sitedist:/app/site/dist
+      - ./secrets.toml:/app/.streamlit/secrets.toml:ro      # só a app precisa dos segredos do login
+    pids_limit: 512
     expose:
       - "8501"
     shm_size: "1gb"            # o Chromium precisa de memória partilhada; sem isto bloqueia em páginas pesadas
@@ -46,6 +50,7 @@ services:
   alerts:                      # atualiza preços dos favoritos e envia os emails de quem os ativou
     <<: *app-common
     entrypoint: ["python", "-m", "scripts.run_alerts", "--every", "60"]
+    pids_limit: 512
     healthcheck:
       disable: true            # o HEALTHCHECK da imagem é do Streamlit: aqui não há interface
     mem_limit: 1g
@@ -60,6 +65,8 @@ services:
     healthcheck:
       disable: true
     mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     depends_on:
       app:
         condition: service_healthy

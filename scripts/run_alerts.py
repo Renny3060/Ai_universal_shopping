@@ -22,6 +22,10 @@ def run_once() -> None:
         for url, why in list(r["errors"].items())[:10]:
             print(f"  ! {url}: {why}")
         print(f"Alertas ativos (todas as contas): {len(check_alerts(db, owner=None))}")
+        from backend.config import settings
+        from backend.services.notifier import purge_alert_log
+        from backend.services.search_log import purge_old
+        print(f"Retenção: {purge_old(db, settings.search_log_retention_days)} pesquisas e {purge_alert_log(db)} alertas antigos apagados")
         if smtp_configured():
             sent = notify_all(db)
             print(f"Emails enviados: {sum(sent.values())} alerta(s) para {len(sent)} conta(s)")

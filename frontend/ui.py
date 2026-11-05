@@ -49,6 +49,12 @@ def fmt_eur(value) -> str:
     return money(value)
 
 
+def md_escape(text) -> str:
+    """Texto de uma loja dentro de markdown (st.caption, st.warning...): [x](https://...) ou ![](https://...) não cria ligações nem imagens."""
+    import re
+    return re.sub(r"([\\`*_{}\[\]()#+!|<>~])", r"\\\1", "" if text is None else str(text))
+
+
 def store_label(store: str) -> str:
     return (store or "").replace("_", " ").strip().title()
 

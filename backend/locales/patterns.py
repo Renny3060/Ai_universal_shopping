@@ -92,6 +92,7 @@ PATTERNS = [
     (r"Possível bloqueio: a loja não devolveu produtos \(página vazia\)\.",
      "Possible block: the store returned no products (empty page).", "Posible bloqueo: la tienda no devolvió productos (página vacía)."),
     (r"Muitas pesquisas seguidas\.", "Too many searches in a row.", "Demasiadas búsquedas seguidas."),
+    (r"Demasiadas ações seguidas\.", "Too many actions in a row.", "Demasiadas acciones seguidas."),
     (r"Limite de pesquisas por hora atingido\.", "Hourly search limit reached.", "Límite de búsquedas por hora alcanzado."),
     (r"(\d+) por (\d+) s", "{0} per {1} s", "{0} por {1} s"),
     (r"Preço-alvo atualizado\.", "Target price updated.", "Precio objetivo actualizado."),
