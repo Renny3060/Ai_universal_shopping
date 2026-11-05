@@ -4,6 +4,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Python
 __pycache__/
@@ -28,3 +29,10 @@ Modelfile
 contexto/
 codigo_*.txt
 *.zip
+
+# Produção
+.env.production
+secrets.toml
+site/dist/
+data/backups/
+*.pem

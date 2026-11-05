@@ -1,0 +1,6 @@
+# Os scripts de shell e ficheiros de contentor têm de ter fins de linha Unix (LF), mesmo que se editem no Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+Caddyfile text eol=lf
+*.woff2 binary
