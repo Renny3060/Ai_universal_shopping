@@ -1,4 +1,4 @@
-"""Saúde das lojas do registo automático (data/stores_auto.json).
+"""Saúde das lojas do registo automático (data/stores_auto.json) e das sondadas (stores_probed.json).
 
 Cada pesquisa regista, por loja, se devolveu itens. Uma loja automática que falha
 DISABLE_AFTER vezes seguidas (erro ou 0 itens) fica desativada e deixa de ser pesquisada
@@ -30,8 +30,16 @@ def _save(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+PROBED_FILE = DATA_DIR / "stores_probed.json"
+
+
 def auto_keys(auto_path: Path = AUTO_FILE) -> set[str]:
-    return set(_load(auto_path))
+    """Lojas não escritas à mão (acompanhadas e desativáveis): registo automático e lojas sondadas.
+    Com um `auto_path` diferente do padrão (testes) só conta esse ficheiro."""
+    keys = set(_load(auto_path))
+    if auto_path == AUTO_FILE:
+        keys |= set(_load(PROBED_FILE))
+    return keys
 
 
 def record(store: str, n_items: int, error: bool = False, detail: str = "", *,

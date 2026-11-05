@@ -3,13 +3,15 @@ import time
 import unicodedata
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FuturesTimeout
-from typing import Optional
+from typing import Callable, Optional
 
 from backend.agents.group2_search.configurable_scraper import ConfigurableScraper
 from backend.agents.group2_search.stores import STORES
 from backend.config import settings
 from backend.schemas.product import ProductResult
 from backend.services import store_health
+from backend.services.robots import RobotsDisallowed
+from backend.services.regions import country_region, store_region, stores_in_regions
 from backend.services.price_tracker import save_results
 
 # Sufixos que mudam o modelo (5060 Ti, 7600 XT, 4070 Super...)
@@ -28,11 +30,13 @@ def _fold(text: str) -> str:
 
 # Loja que respondeu sem produtos (bloqueios levantam exceção e ficam como erro real).
 NO_RESULTS = "Sem resultados nesta loja para este termo."
+ROBOTS_MSG = "A loja não permite pesquisa automática (robots.txt): usa a ligação direta."
 
 # Orçamento de tempo do scraping (segundos). As lojas que não terminarem a tempo são largadas e
 # continuam a carregar em segundo plano, por isso ficam na cache para a pesquisa seguinte.
 SCRAPE_BUDGET_S = 210.0   # 3,5 min; com os 270 s do LLM (category_llm) a pesquisa fica sempre abaixo dos 10 min
-MAX_WORKERS = 5
+MAX_WORKERS = 8           # a via HTTP é leve; os browsers continuam limitados a MAX_BROWSERS (browser.py)
+MAX_STORES = 30           # lojas por pesquisa quando há centenas ativas (as de melhor prioridade)
 TIMEOUT_MSG = "Tempo esgotado: a loja demorou demasiado (continua a carregar para a cache)."
 NOT_REACHED_MSG = "Não chegou a ser pesquisada (tempo esgotado)."
 EMPTY_SUSPECT = "Possível bloqueio: a loja não devolveu produtos (página vazia)."
@@ -123,6 +127,10 @@ def search_all(
     max_pages: Optional[int] = None,
     vertical: Optional[str] = None,
     time_budget: Optional[float] = SCRAPE_BUDGET_S,
+    regions: Optional[list[str]] = None,
+    max_stores: Optional[int] = MAX_STORES,
+    home_country: Optional[str] = None,
+    on_progress: Optional[Callable[[str, int, Optional[str], int, int], None]] = None,
 ) -> tuple[list[ProductResult], dict[str, str]]:
     """Pesquisa em todas as lojas em paralelo. Devolve (resultados por preço, erros por loja).
 
@@ -132,14 +140,35 @@ def search_all(
     com page_url em stores.py.
     time_budget: segundos máximos de espera pelas lojas (None = sem limite). As lojas mais
     fiáveis arrancam primeiro; as que não terminarem a tempo aparecem como erro e ficam a
-    carregar em segundo plano (os resultados entram na cache para a próxima pesquisa)."""
+    carregar em segundo plano (os resultados entram na cache para a próxima pesquisa).
+    regions: só pesquisa lojas destas regiões (PT, EU, US, WORLD); vazio/None = todas.
+    max_stores: com centenas de lojas ativas, pesquisa só as N de melhor prioridade (saúde, resultados
+    recentes) dentro da região/vertical pedidas, repartidas por região (select_diverse; home_country = país do
+    utilizador, que fica com a maior fatia); None = sem limite. Ignorado com `stores` explícito.
+    on_progress(loja, nº de produtos, erro ou None, lojas concluídas, total): chamada a cada loja que termina,
+    para a interface mostrar o avanço (exceções da chamada são ignoradas)."""
     names = [s for s in (stores or list(STORES)) if s not in (excluded or [])]
+    if regions:
+        in_region = set(stores_in_regions(STORES, regions))
+        names = [s for s in names if s in in_region]
     if vertical:
         names = [s for s in names if vertical in STORES[s].get("verticals", [])]
     if not stores:  # com lojas pedidas explicitamente (diagnóstico) não se salta nenhuma
         names = [n for n in names if not store_health.is_disabled(n)]
     names.sort(key=lambda n: -store_health.priority(n))   # estável: empate mantém a ordem
+    if not stores and max_stores and len(names) > max_stores:
+        names = select_diverse(names, max_stores, home_country)
     pages = max_pages or settings.max_pages
+    finished = [0]
+    total = len(names)
+
+    def notify(name: str, n_items: int, error: Optional[str]) -> None:
+        finished[0] += 1
+        if on_progress:
+            try:
+                on_progress(name, n_items, error, finished[0], total)
+            except Exception:                                 # noqa: BLE001 - a interface nunca pára a pesquisa
+                pass
     results: list[ProductResult] = []
     errors: dict[str, str] = {}
 
@@ -150,6 +179,9 @@ def search_all(
     def run(name: str) -> list[ProductResult]:
         cfg = STORES[name]
         term = f"{hint} {keywords}".strip() if hint and cfg.get("use_hint") else keywords
+        if cfg.get("official_api"):                # API oficial (eBay, Best Buy): sem HTML nem browser
+            from backend.agents.group2_search.official_apis import OfficialApiScraper
+            return OfficialApiScraper(name, cfg).search(term, use_cache=use_cache, max_pages=pages)
         return ConfigurableScraper(name, cfg).search(term, use_cache=use_cache, max_pages=pages)
 
     deadline = None if time_budget is None else time.monotonic() + time_budget
@@ -173,8 +205,13 @@ def search_all(
                     try:
                         items = fut.result()
                     except Exception as e:  # uma loja a falhar não pode parar as outras
+                        if isinstance(e, RobotsDisallowed):          # decisão da loja, não avaria: não conta para a desativar
+                            errors[name] = ROBOTS_MSG
+                            notify(name, 0, errors[name])
+                            continue
                         errors[name] = f"{type(e).__name__}: {e}"
                         store_health.record(name, 0, error=True, detail=errors[name])
+                        notify(name, 0, errors[name])
                         continue
                     store_health.record(name, len(items))
                     if not items:
@@ -182,6 +219,7 @@ def search_all(
                         # é suspeito, não é "sem resultados".
                         errors[name] = EMPTY_SUSPECT if STORES[name].get("solo") else NO_RESULTS
                     results.extend(items)
+                    notify(name, len(items), errors.get(name))
             return False
         except FuturesTimeout:
             for fut in pending:
@@ -216,3 +254,43 @@ def search_all(
     if save and results:
         save_results(results)
     return results, errors
+
+
+HOME_SHARE = 0.4          # fatia das lojas escolhidas que vem da região do utilizador (se houver)
+
+
+def select_diverse(names: list[str], limit: int, home_country: Optional[str] = None,
+                   cfgs: Optional[dict] = None) -> list[str]:
+    """Escolhe até `limit` lojas de `names` (já por ordem de prioridade) repartindo por região (PT, EU, US, WORLD).
+    A região do utilizador fica com HOME_SHARE do total; o resto reparte-se à vez pelas restantes regiões.
+    Dentro de cada região mantém-se a ordem de prioridade. Sem `home_country`, reparte por igual."""
+    cfgs = STORES if cfgs is None else cfgs
+    if len(names) <= limit:
+        return list(names)
+    groups: dict[str, list[str]] = {}
+    for n in names:
+        groups.setdefault(store_region(cfgs.get(n, {})), []).append(n)
+    home = country_region(home_country) if home_country else None
+    picked: list[str] = []
+    if home in groups:
+        take = max(1, round(limit * HOME_SHARE))
+        picked += groups[home][:take]
+        groups[home] = groups[home][take:]
+    others = [r for r in groups if r != home]
+    for order in (others, list(groups)):        # 1.º as outras regiões à vez; se esgotarem, completa com qualquer uma
+        while len(picked) < limit and any(groups[r] for r in order):
+            for r in order:
+                if groups[r] and len(picked) < limit:
+                    picked.append(groups[r].pop(0))
+    return picked
+
+
+def direct_search_url(store: str, keywords: str) -> str | None:
+    """Ligação direta à pesquisa da loja no site dela (para lojas que não deu para ler automaticamente)."""
+    cfg = STORES.get(store)
+    if not cfg or not cfg.get("search_url"):
+        return None
+    try:
+        return ConfigurableScraper(store, cfg).build_url(keywords)
+    except (KeyError, ValueError, IndexError):
+        return None

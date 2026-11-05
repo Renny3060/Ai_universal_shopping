@@ -5,12 +5,15 @@ from loguru import logger
 
 from backend.agents.group2_search.block_detector import detect_block
 from backend.agents.group2_search.browser import fetch_html
+from backend.agents.group2_search.http_fetch import fetch_http
 from backend.schemas.product import ProductResult
+from backend.services import fetch_mode, robots
 from backend.services.cache import get_cached, make_key, set_cached
 
 # Pausas (segundos) entre tentativas na página 1. Tentativas = 1 + len(RETRY_PAUSES).
 RETRY_PAUSES = (4.0, 10.0)
 _sleep = time.sleep   # substituível nos testes
+HTTP_FIRST = True     # tenta HTTP simples antes do browser (os testes desligam-no)
 
 
 class ScrapeBlocked(Exception):
@@ -20,6 +23,9 @@ class ScrapeBlocked(Exception):
 class BaseScraper:
     store: str = ""
     wait_selector: str | None = None
+    fetch: str | None = None        # 'browser' = nunca tentar HTTP; 'http' = nunca usar browser
+    http_headers: dict | None = None  # cabeçalhos extra do pedido HTTP (APIs JSON)
+    country: str = "PT"
 
     def build_url(self, keywords: str) -> str:
         raise NotImplementedError
@@ -31,6 +37,20 @@ class BaseScraper:
     def parse(self, html: str) -> list[ProductResult]:
         raise NotImplementedError
 
+    def _try_http(self, url: str) -> list[ProductResult]:
+        """Via rápida. Devolve os produtos, ou [] se não serviu (o chamador passa ao browser)."""
+        if not HTTP_FIRST or self.fetch == "browser" or not fetch_mode.should_try_http(self.store):
+            return []
+        try:
+            html = (fetch_http(url, self.country, headers=self.http_headers) if self.http_headers
+                    else fetch_http(url, self.country))
+            items = self.parse(html)
+        except Exception as e:                       # bloqueio, JS obrigatório, rede: tudo cai no browser
+            logger.debug(f"{self.store}: HTTP não serviu ({type(e).__name__}: {e})")
+            items = []
+        fetch_mode.record(self.store, bool(items))
+        return items
+
     def _fetch_page(self, keywords: str, page: int, use_cache: bool, debug: bool) -> list[ProductResult]:
         suffix = "" if page == 1 else f"|p{page}"          # a página 1 mantém a chave antiga
         key = make_key(self.store, keywords + suffix)
@@ -40,6 +60,14 @@ class BaseScraper:
                 return [ProductResult(**i) for i in cached["items"]]
 
         url = self.build_url(keywords) if page == 1 else self.build_page_url(keywords, page)
+        robots.guard(url)                            # RESPECT_ROBOTS: não lê o que o robots.txt da loja proíbe
+
+        fast = self._try_http(url)
+        if fast:
+            set_cached(key, self.store, {"items": [i.model_dump() for i in fast]})
+            return fast
+        if self.fetch == "http":
+            return []                                # loja marcada como "só HTTP": sem browser
 
         # Só a página 1 tem tentativas extra: uma página 2 vazia é o fim normal dos resultados.
         max_retries = len(RETRY_PAUSES) if page == 1 else 0

@@ -9,7 +9,13 @@ from bs4 import BeautifulSoup
 from backend.agents.group2_search.base_scraper import BaseScraper
 from backend.schemas.product import ProductResult
 from backend.utils.parsing import parse_price
+from backend.agents.group2_search.auto_selectors import propose
+from backend.agents.group2_search.embedded_json import extract_embedded_products
+from backend.agents.group2_search.html_scripts import looks_like_listing
 from backend.agents.group2_search.jsonld import JSONLD_SELECTOR, extract_products
+from backend.agents.group2_search import platform_apis
+from backend.services import currency as fx
+from backend.services import learned_selectors
 from backend.utils.text_normalize import normalize_title
 
 class ConfigurableScraper(BaseScraper):
@@ -25,7 +31,14 @@ class ConfigurableScraper(BaseScraper):
 
     def __init__(self, store: str, config: dict):
         self.store = store
+        if not config.get("card"):
+            learned = learned_selectors.get(store)       # seletores já descobertos numa pesquisa anterior
+            if learned:
+                config = {**config, **learned}
         self.cfg = config
+        self.fetch = config.get("api") and "http" or config.get("fetch")    # APIs JSON: só HTTP
+        self.http_headers = platform_apis.PLATFORMS[config["api"]].headers if config.get("api") else None
+        self.country = config.get("country", "PT")
          # Sem "card" na configuração, a loja é lida pelo JSON-LD (schema.org) da página.
         self.wait_selector = (
             config.get("wait") or config.get("price")
@@ -42,6 +55,8 @@ class ConfigurableScraper(BaseScraper):
         return re.sub(r"[^a-z0-9]+", sep, t).strip(sep)
 
     def build_url(self, keywords: str) -> str:
+        if self.cfg.get("api"):
+            return platform_apis.api_url(self.cfg["api"], self.cfg["base_url"], keywords)
         return self.cfg["search_url"].format(q=self._q(keywords), qp=self.encode(keywords))
 
     def build_page_url(self, keywords: str, page: int) -> Optional[str]:
@@ -103,10 +118,10 @@ class ConfigurableScraper(BaseScraper):
                     return rest
         return None
 
-    def _parse_jsonld(self, html: str) -> list[ProductResult]:
+    def _parse_jsonld(self, html: str, soup: Optional[BeautifulSoup] = None) -> list[ProductResult]:
         base = self.cfg.get("base_url", "")
         out: list[ProductResult] = []
-        for p in extract_products(html, base):
+        for p in extract_products(html, base, soup):
             ext_id = p["external_id"] or hashlib.sha1(p["url"].encode()).hexdigest()[:12]
             out.append(ProductResult(
                 store=self.store,
@@ -122,9 +137,73 @@ class ConfigurableScraper(BaseScraper):
             ))
         return out
     
+    def _to_results(self, products: list[dict]) -> list[ProductResult]:
+        out: list[ProductResult] = []
+        for p in products:
+            title = normalize_title(p["title"])
+            out.append(ProductResult(
+                store=self.store,
+                external_id=p["external_id"] or hashlib.sha1(p["url"].encode()).hexdigest()[:12],
+                title=title,
+                url=p["url"],
+                price=p["price"],
+                currency=p["currency"] or self.cfg.get("currency", "EUR"),
+                image_url=p["image"],
+                origin_country=self.cfg.get("country", "PT"),
+                condition=self._detect_condition(title),
+                in_stock=p["in_stock"],
+            ))
+        return out
+
+    def _parse_embedded(self, html: str, soup: Optional[BeautifulSoup] = None) -> list[ProductResult]:
+        return self._to_results(extract_embedded_products(html, self.cfg.get("base_url", ""), soup))
+
+    def _parse_heuristic(self, html: str, soup: Optional[BeautifulSoup] = None) -> list[ProductResult]:
+        """Último recurso: deteta os cartões repetidos da página. Só aceita deteções fiáveis
+        (cobertura >= 90%, preço não riscado) e guarda os seletores para as pesquisas seguintes."""
+        found = propose(html, soup)
+        if not found or found["price_suspect"] or min(found["cov_title"], found["cov_link"], found["cov_price"]) < 0.9:
+            return []
+        selectors = {k: found[k] for k in ("card", "title", "price", "link")}
+        items = ConfigurableScraper(self.store, {**self.cfg, **selectors})._parse_raw(html)
+        if len(items) >= 3:
+            learned_selectors.save(self.store, selectors)
+            return items
+        return []
+
     def parse(self, html: str) -> list[ProductResult]:
+        return self._to_eur(self._parse_raw(html))
+
+    def _to_eur(self, items: list[ProductResult]) -> list[ProductResult]:
+        """Preços noutras moedas passam a EUR (taxa do BCE) para a comparação ser justa. Moeda desconhecida:
+        o artigo é descartado em vez de aparecer com um preço em moeda errada."""
+        if all((i.currency or "EUR").upper() == "EUR" for i in items):
+            return items
+        table = fx.get_rates()
+        out: list[ProductResult] = []
+        for i in items:
+            cur = (i.currency or "EUR").upper()
+            if cur == "EUR":
+                out.append(i)
+                continue
+            converted = fx.to_eur(i.price, cur, table)
+            if converted is None:
+                continue
+            out.append(i.model_copy(update={"price": converted[0], "currency": "EUR",
+                                            "original_price": i.price, "original_currency": cur}))
+        return out
+
+    def _parse_raw(self, html: str) -> list[ProductResult]:
+        if self.cfg.get("api"):                       # resposta JSON da plataforma (Shopify, WooCommerce...)
+            return self._to_results(platform_apis.parse_response(self.cfg["api"], html, self.cfg["base_url"]))
         if not self.cfg.get("card"):
-            return self._parse_jsonld(html)
+            # Sem seletores: JSON-LD (schema.org) -> JSON embebido (Next/Nuxt/SPA) -> deteção heurística.
+            # JSON-LD e JSON embebido saem dos <script> por regex (sem DOM); o DOM só se constrói para a
+            # deteção de cartões, e só se a página tiver preços que justifiquem a análise.
+            found = self._parse_jsonld(html) or self._parse_embedded(html)
+            if found or not looks_like_listing(html):
+                return found
+            return self._parse_heuristic(html, BeautifulSoup(html, "lxml"))
         soup = BeautifulSoup(html, "lxml")
         base = self.cfg.get("base_url", "")
         out: list[ProductResult] = []

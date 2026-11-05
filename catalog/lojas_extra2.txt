@@ -1,0 +1,388 @@
+# Segunda lista de candidatas (NÃO verificadas): marcas e lojas independentes, muitas em Shopify/WooCommerce,
+# onde os conectores de plataforma têm mais sucesso. Formato: nome|domínio|país|categoria (ver lojas_extra.txt).
+# ---------- EUA: moda e calçado ----------
+Allbirds|allbirds.com|US|mo
+Kith|kith.com|US|mo
+Bombas|bombas.com|US|mo
+Rothy's|rothys.com|US|mo
+Taylor Stitch|taylorstitch.com|US|mo
+Tentree|tentree.com|US|mo
+Vuori|vuoriclothing.com|US|sp
+Alo Yoga|aloyoga.com|US|sp
+SKIMS|skims.com|US|mo
+Fabletics|fabletics.com|US|sp
+Outdoor Voices|outdoorvoices.com|US|sp
+Everlane|everlane.com|US|mo
+Reformation|thereformation.com|US|mo
+Madewell|madewell.com|US|mo
+Todd Snyder|toddsnyder.com|US|mo
+Huckberry|huckberry.com|US|mo
+Bonobos|bonobos.com|US|mo
+Buck Mason|buckmason.com|US|mo
+Faherty|fahertybrand.com|US|mo
+Marine Layer|marinelayer.com|US|mo
+Chubbies|chubbiesshorts.com|US|mo
+Cotopaxi|cotopaxi.com|US|sp
+Hydro Flask|hydroflask.com|US|sp
+Stanley|stanley1913.com|US|sp
+BruMate|brumate.com|US|sp
+YETI|yeti.com|US|sp
+Hoka US|hoka.com|US|sp
+Altra|altrarunning.com|US|sp
+Saucony|saucony.com|US|sp
+Mizuno USA|mizunousa.com|US|sp
+ASICS US|asics.com|US|sp
+Salomon US|salomon.com|US|sp
+Merrell|merrell.com|US|sp
+Keen|keenfootwear.com|US|sp
+Teva|teva.com|US|sp
+Sorel|sorel.com|US|mo
+UGG|ugg.com|US|mo
+Blundstone US|blundstone.com|US|mo
+Thursday Boots|thursdayboots.com|US|mo
+Greats|greats.com|US|mo
+Koio|koio.co|US|mo
+Cole Haan|colehaan.com|US|mo
+Clarks US|clarksusa.com|US|mo
+Wolverine|wolverine.com|US|mo
+Red Wing|redwingshoes.com|US|mo
+Bearpaw|bearpaw.com|US|mo
+Lucky Brand|luckybrand.com|US|mo
+Ray-Ban US|ray-ban.com|US|mo
+Warby Parker|warbyparker.com|US|mo
+Oakley|oakley.com|US|sp
+Fossil|fossil.com|US|mo
+Timex|timex.com|US|mo
+MVMT|mvmt.com|US|mo
+Daniel Wellington US|danielwellington.com|US|mo
+# ---------- EUA: beleza, casa, animais, comida ----------
+Glossier|glossier.com|US|sa
+Colourpop|colourpop.com|US|sa
+Fenty Beauty|fentybeauty.com|US|sa
+Rhode|rhodeskin.com|US|sa
+Kylie Cosmetics|kyliecosmetics.com|US|sa
+The Ordinary|theordinary.com|US|sa
+Tarte|tartecosmetics.com|US|sa
+Drunk Elephant|drunkelephant.com|US|sa
+Beautycounter|beautycounter.com|US|sa
+Function of Beauty|functionofbeauty.com|US|sa
+Harry's|harrys.com|US|sa
+Dollar Shave Club|dollarshaveclub.com|US|sa
+Brooklinen|brooklinen.com|US|ca
+Parachute|parachutehome.com|US|ca
+Casper|casper.com|US|ca
+Purple|purple.com|US|ca
+Tuft & Needle|tuftandneedle.com|US|ca
+Ruggable|ruggable.com|US|ca
+Our Place|fromourplace.com|US|ca
+Great Jones|greatjonesgoods.com|US|ca
+Made In|madeincookware.com|US|ca
+Le Creuset US|lecreuset.com|US|ca
+Staub|staubusa.com|US|ca
+Lodge|lodgecastiron.com|US|ca
+Vitamix|vitamix.com|US|ca
+Instant Pot|instantpot.com|US|ca
+iRobot|irobot.com|US|ca
+Dyson US|dyson.com|US|ca
+Shark Clean|sharkclean.com|US|ca
+Ninja Kitchen|ninjakitchen.com|US|ca
+Keurig|keurig.com|US|ca
+Nespresso US|nespresso.com|US|ca
+Blue Bottle|bluebottlecoffee.com|US|ca
+Death Wish Coffee|deathwishcoffee.com|US|ca
+Bark Box|barkbox.com|US|ca
+The Honest Kitchen|thehonestkitchen.com|US|ca
+Wild One|wildone.com|US|ca
+Petco Pet|petsmart.com|US|ca
+Bokksu|bokksu.com|US|ca
+Thrive Market|thrivemarket.com|US|sa
+# ---------- EUA: tecnologia e jogos ----------
+Anker|anker.com|US|el
+Belkin|belkin.com|US|el
+Nomad Goods|nomadgoods.com|US|el
+Peak Design|peakdesign.com|US|el
+Native Union|nativeunion.com|US|el
+Casetify|casetify.com|US|el
+dbrand|dbrand.com|US|el
+Elgato|elgato.com|US|el
+SteelSeries|steelseries.com|US|hw
+HyperX|hyperx.com|US|hw
+Turtle Beach|turtlebeach.com|US|hw
+Jabra|jabra.com|US|el
+Sennheiser US|sennheiser-hearing.com|US|el
+Audio-Technica|audio-technica.com|US|el
+Focal|focal.com|US|el
+Schiit|schiit.com|US|el
+Massdrop Drop|drop.com|US|el
+Keychron|keychron.com|US|hw
+Ducky|duckychannel.com.tw|US|hw
+Glorious PC Gaming|gloriousgaming.com|US|hw
+Secretlab|secretlab.co|US|hw
+Autonomous|autonomous.ai|US|hw
+Fully|fully.com|US|ca
+Uplift Desk|upliftdesk.com|US|ca
+Boox|boox.com|US|el
+Remarkable|remarkable.com|US|el
+Kobo US|kobo.com|US|li
+Gaia Gear|bhphotovideo.com|US|el
+Lensrentals|lensrentals.com|US|el
+Think Tank|thinktankphoto.com|US|el
+Manfrotto|manfrotto.com|US|el
+Insta360|store.insta360.com|US|el
+Sony US|electronics.sony.com|US|el
+LG US|lg.com|US|el
+Panasonic US|shop.panasonic.com|US|el
+Nintendo Store|nintendo.com|US|li
+Humble Bundle|humblebundle.com|US|li
+Fanatical|fanatical.com|US|li
+Games Workshop|games-workshop.com|US|li
+Funko|funko.com|US|li
+Hot Topic|hottopic.com|US|mo
+BoxLunch|boxlunch.com|US|mo
+ThinkGeek|thinkgeek.com|US|li
+Bandai Namco|bandainamcoent.com|US|li
+# ---------- EUA: carros, bricolage, desporto ----------
+Fender|fender.com|US|el
+Gibson|gibson.com|US|el
+Ernie Ball|ernieball.com|US|el
+Thomann Store|thomann.de|DE|el
+Perfect Circle Cycles|performancebike.com|US|sp
+Backcountry Gear|backcountry.com|US|sp
+Garage Grown Gear|garagegrowngear.com|US|sp
+Outdoor Gear Lab|outdoorgearlab.com|US|sp
+Moosejaw Gear|moosejaw.com|US|sp
+Sierra|sierra.com|US|sp
+Steep and Cheap|steepandcheap.com|US|sp
+Zumiez|zumiez.com|US|mo
+Tilly's|tillys.com|US|mo
+PacSun|pacsun.com|US|mo
+SurfStitch|surfstitch.com|US|mo
+Rip Curl US|ripcurl.com|US|sp
+Quiksilver|quiksilver.com|US|sp
+Burton|burton.com|US|sp
+Smith Optics|smithoptics.com|US|sp
+POC Sports|pocsports.com|US|sp
+Giro|giro.com|US|sp
+Specialized|specialized.com|US|sp
+Trek|trekbikes.com|US|sp
+Canyon US|canyon.com|US|sp
+Rad Power Bikes|radpowerbikes.com|US|sp
+Wahoo|wahoofitness.com|US|sp
+Peloton|onepeloton.com|US|sp
+Rogue Fitness|roguefitness.com|US|sp
+Rep Fitness|repfitness.com|US|sp
+Bowflex|bowflex.com|US|sp
+NordicTrack|nordictrack.com|US|sp
+WeightWorld|weightworld.com|US|sp
+Eagle Eye Auto|carid.com|US|au
+CARiD|carid.com|US|au
+AutoAnything|autoanything.com|US|au
+Tire Buyer|tirebuyer.com|US|au
+FCP Euro|fcpeuro.com|US|au
+ECS Tuning|ecstuning.com|US|au
+Pelican Parts|pelicanparts.com|US|au
+Rennline|rennline.com|US|au
+BikeBandit Moto|bikebandit.com|US|mt
+Twisted Throttle|twistedthrottle.com|US|mt
+Revzilla Gear|revzilla.com|US|mt
+FortNine|fortnine.ca|CA|mt
+Canada Moto Guide Shop|canadamotoguide.com|CA|mt
+# ---------- Europa: marcas e lojas independentes ----------
+Gymshark|gymshark.com|GB|sp
+Myprotein|myprotein.com|GB|sa
+Huel|huel.com|GB|sa
+Pangaia|pangaia.com|GB|mo
+Represent|representclo.com|GB|mo
+Trapstar|trapstarlondon.com|GB|mo
+Hawes & Curtis|hawesandcurtis.com|GB|mo
+Boden|boden.co.uk|GB|mo
+Joules|joules.com|GB|mo
+Barbour|barbour.com|GB|mo
+Hunter Boots|hunterboots.com|GB|mo
+Dr. Martens UK|drmartens.com|GB|mo
+Lakeland|lakeland.co.uk|GB|ca
+Dunelm|dunelm.com|GB|ca
+Wickes|wickes.co.uk|GB|ca
+Toolstation|toolstation.com|GB|ca
+Robert Dyas|robertdyas.co.uk|GB|ca
+Crew Clothing|crewclothing.co.uk|GB|mo
+Chain Reaction Cycles|chainreactioncycles.com|GB|sp
+Wiggle|wiggle.com|GB|sp
+Tredz|tredz.co.uk|GB|sp
+Rapha|rapha.cc|GB|sp
+Ribble Cycles|ribblecycles.co.uk|GB|sp
+Alpkit|alpkit.com|GB|sp
+Cotswold Outdoor|cotswoldoutdoor.com|GB|sp
+Go Outdoors|gooutdoors.co.uk|GB|sp
+Ellis Brigham|ellis-brigham.com|GB|sp
+Halfords Auto|halfords.com|GB|au
+Euro Car Parts|eurocarparts.com|GB|au
+GSF Car Parts|gsfcarparts.com|GB|au
+Demon Tweeks|demon-tweeks.com|GB|au
+Wemoto|wemoto.com|GB|mt
+Sportsbike Shop|sportsbikeshop.co.uk|GB|mt
+Visordown Shop|bikesure.co.uk|GB|mt
+Overclockers Store|overclockers.co.uk|GB|hw
+Novatech|novatech.co.uk|GB|hw
+PC Specialist|pcspecialist.co.uk|GB|hw
+Chillblast|chillblast.com|GB|hw
+Aria PC|aria.co.uk|GB|hw
+Ebuyer Tech|ebuyer.com|GB|hw
+Laptops Direct|laptopsdirect.co.uk|GB|hw
+Currys PC World|currys.co.uk|GB|el
+Richer Sounds|richersounds.com|GB|el
+Peter Tyson|petertyson.co.uk|GB|el
+Hughes Electrical|hughes.co.uk|GB|el
+Appliances Direct|appliancesdirect.co.uk|GB|el
+Sonic Direct|sonicdirect.co.uk|GB|el
+Hifi Corner|hifi-corner.com|GB|el
+Zavvi|zavvi.com|GB|li
+HMV|hmv.com|GB|li
+The Hut|thehut.com|GB|li
+Game UK|game.co.uk|GB|li
+Smyths Toys|smythstoys.com|GB|li
+The Entertainer|thetoyshop.com|GB|li
+Hamleys|hamleys.com|GB|li
+Forbidden Planet|forbiddenplanet.com|GB|li
+Blackwell's|blackwells.co.uk|GB|li
+Book Depository|bookdepository.com|GB|li
+Wordery|wordery.com|GB|li
+Hive Books|hive.co.uk|GB|li
+Lookfantastic|lookfantastic.com|GB|sa
+Cult Beauty|cultbeauty.co.uk|GB|sa
+Space NK|spacenk.com|GB|sa
+Feelunique|feelunique.com|GB|sa
+Escentual|escentual.com|GB|sa
+Holland & Barrett|hollandandbarrett.com|GB|sa
+# ---------- Europa continental ----------
+Zalando Lounge|zalando-lounge.de|DE|mo
+Mytheresa|mytheresa.com|DE|mo
+Breuninger|breuninger.com|DE|mo
+Engelhorn|engelhorn.de|DE|mo
+Bergfreunde|bergfreunde.de|DE|sp
+Globetrotter|globetrotter.de|DE|sp
+Campz|campz.de|DE|sp
+Bike24|bike24.com|DE|sp
+Bike-Discount|bike-discount.de|DE|sp
+Rose Bikes|rosebikes.de|DE|sp
+Canyon DE|canyon.com|DE|sp
+Fahrrad XXL|fahrrad-xxl.de|DE|sp
+Radon Bikes|radon-bikes.de|DE|sp
+Hardloop|hardloop.fr|FR|sp
+Alltricks|alltricks.fr|FR|sp
+Probikeshop|probikeshop.fr|FR|sp
+Au Vieux Campeur|auvieuxcampeur.fr|FR|sp
+Snowleader|snowleader.com|FR|sp
+Ekosport|ekosport.fr|FR|sp
+Trekkinn|trekkinn.com|ES|sp
+Bikeinn|bikeinn.com|ES|sp
+Tradeinn|tradeinn.com|ES|sp
+Fishinn|fishinn.com|ES|sp
+Kiwoko|kiwoko.com|ES|ca
+Tiendanimal|tiendanimal.es|ES|ca
+Zooplus|zooplus.com|DE|ca
+Fressnapf|fressnapf.de|DE|ca
+Medpets|medpets.de|DE|ca
+Notebooksbilliger Store|notebooksbilliger.de|DE|hw
+Reichelt|reichelt.de|DE|hw
+Conrad Electronic|conrad.com|DE|el
+Pearl|pearl.de|DE|el
+Arlt|arlt.de|DE|hw
+Hardwareversand|hardwareversand.de|DE|hw
+Cyberport Store|cyberport.de|DE|hw
+Mindfactory Store|mindfactory.de|DE|hw
+Proshop DE|proshop.de|DE|hw
+Alternate AT|alternate.at|AT|hw
+Computeruniverse Store|computeruniverse.net|DE|hw
+LDLC Store|ldlc.com|FR|hw
+Materiel Store|materiel.net|FR|hw
+Cybertek|cybertek.fr|FR|hw
+Rue Montgallet|rue-montgallet.com|FR|hw
+Infomax|infomax-paris.com|FR|hw
+Pc21|pc21.fr|FR|hw
+Hubside|hubside.fr|FR|el
+Son-Video|son-video.com|FR|el
+Sonovente|sonovente.com|FR|el
+Boulanger Store|boulanger.com|FR|el
+PcComponentes Store|pccomponentes.com|ES|hw
+Pc Box Store|pcbox.com|ES|hw
+Infor Ingen|infor-ingen.com|ES|hw
+Wipoid|wipoid.com|ES|hw
+Ibertronica|ibertronica.es|ES|hw
+Tiendas Mi|mi.com|ES|el
+Electronic Star|electronic-star.es|ES|el
+Dealextreme|dx.com|CN|el
+Geekbuying|geekbuying.com|CN|el
+Gearvita|gearvita.com|CN|el
+Cafago|cafago.com|CN|el
+Aliexpress Store|aliexpress.com|CN|el
+Temu EU|temu.com|CN|el
+Shein EU|shein.com|CN|mo
+Romwe|romwe.com|CN|mo
+Zaful|zaful.com|CN|mo
+Rosegal|rosegal.com|CN|mo
+Newchic Store|newchic.com|CN|mo
+Gearbest Store|gearbest.com|CN|el
+Lazada MY|lazada.com.my|MY|el
+Shopee MY|shopee.com.my|MY|el
+Shopee TH|shopee.co.th|TH|el
+Lazada PH|lazada.com.ph|PH|el
+Tokopedia ID|tokopedia.com|ID|el
+Blibli|blibli.com|ID|el
+Mercado Livre|mercadolivre.com.br|BR|el
+Mercado Libre CO|mercadolibre.com.co|CO|el
+Mercado Libre CL|mercadolibre.cl|CL|el
+Falabella|falabella.com|CL|el
+Linio|linio.com.mx|MX|el
+Liverpool MX|liverpool.com.mx|MX|el
+Coppel|coppel.com|MX|el
+Walmart MX|walmart.com.mx|MX|el
+# ---------- Portugal: independentes e nichos ----------
+KuantoKusta|kuantokusta.pt|PT|hw
+Pixmania PT|pixmania.pt|PT|el
+Chip7|chip7.pt|PT|hw
+Gamingo|gamingo.pt|PT|hw
+GCP Informática|gcp.pt|PT|hw
+PC Pro|pcpro.pt|PT|hw
+MegaMotos|megamotos.pt|PT|mt
+Moto Mercado|motomercado.pt|PT|mt
+Motoblouz PT|motoblouz.pt|PT|mt
+Supermercado Continente|continente.pt|PT|sa
+Pingo Doce|pingodoce.pt|PT|sa
+Minipreço|minipreco.pt|PT|sa
+Mercadona PT|tienda.mercadona.pt|PT|sa
+Auchan PT|auchan.pt|PT|el
+Jumbo|jumbo.pt|PT|el
+Make Up Store PT|makeupstore.pt|PT|sa
+Perfumes e Companhia|perfumesecompanhia.pt|PT|sa
+Sapataria Lisbonense|sapatarialisbonense.pt|PT|mo
+Foreva|foreva.pt|PT|mo
+Parfois|parfois.com|PT|mo
+Salsa Jeans|salsajeans.com|PT|mo
+Lanidor|lanidor.com|PT|mo
+Sacoor|sacoor.com|PT|mo
+Throttleman|throttleman.com|PT|mo
+Decenio|decenio.pt|PT|mo
+Mr Price|mrprice.pt|PT|mo
+Tiendanimal PT|tiendanimal.pt|PT|ca
+Zoomalia PT|zoomalia.pt|PT|ca
+Maxi Pet|maxipet.pt|PT|ca
+Casa Viva|casaviva.pt|PT|ca
+Casa PT|casa.com.pt|PT|ca
+Staples PT|staples.pt|PT|hw
+Kasa PT|kasa.pt|PT|ca
+Bricomarché|bricomarche.pt|PT|ca
+AKI PT|aki.pt|PT|ca
+Maxmat Store|maxmat.pt|PT|ca
+Bertrand Livreiros|bertrand.pt|PT|li
+Wook|wook.pt|PT|li
+Almedina Store|almedina.net|PT|li
+Livraria Férin|ferin.pt|PT|li
+Fnac PT|fnac.pt|PT|el
+Radio Popular|radiopopular.pt|PT|el
+Mediamarkt PT|mediamarkt.pt|PT|el
+Leroy Merlin PT|leroymerlin.pt|PT|ca
+Decathlon PT|decathlon.pt|PT|sp
+Sport Zone|sportzone.com|PT|sp
+Intersport PT|intersport.pt|PT|sp
+Zara PT|zara.com|PT|mo

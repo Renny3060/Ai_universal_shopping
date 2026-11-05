@@ -1,0 +1,483 @@
+# Lojas candidatas (NÃO verificadas). Formato: nome|domínio|país|categoria
+# Categorias: hw=hardware, el=eletrónica, mt=motos, au=carros/peças, ca=casa/jardim, sp=desporto,
+#             mo=moda/calçado, sa=saúde/beleza, li=livros/brinquedos
+# Converter com:  python -m scripts.build_candidates   (junta, tira repetidas e escreve o CSV)
+# Depois testar com:  python -m scripts.discover_batch data/lojas_candidatas_extra.csv --resume
+#
+# ---------- EUA: tecnologia ----------
+Newegg|newegg.com|US|hw
+B&H Photo|bhphotovideo.com|US|el
+Micro Center|microcenter.com|US|hw
+Best Buy|bestbuy.com|US|el
+Walmart|walmart.com|US|el
+Target|target.com|US|el
+Costco|costco.com|US|el
+Adorama|adorama.com|US|el
+Amazon US|amazon.com|US|el
+eBay US|ebay.com|US|el
+Dell US|dell.com|US|hw
+HP US|hp.com|US|hw
+Lenovo US|lenovo.com|US|hw
+Apple US|apple.com|US|el
+Samsung US|samsung.com|US|el
+Staples|staples.com|US|hw
+Office Depot|officedepot.com|US|hw
+Crutchfield|crutchfield.com|US|el
+Antonline|antonline.com|US|hw
+Monoprice|monoprice.com|US|el
+TigerDirect|tigerdirect.com|US|hw
+CDW|cdw.com|US|hw
+Insight|insight.com|US|hw
+Connection|connection.com|US|hw
+Zones|zones.com|US|hw
+PCM|pcm.com|US|hw
+Provantage|provantage.com|US|hw
+P.C. Richard|pcrichard.com|US|el
+Abt|abt.com|US|el
+Razer US|razer.com|US|hw
+Logitech US|logitech.com|US|hw
+Corsair|corsair.com|US|hw
+NZXT|nzxt.com|US|hw
+Framework|frame.work|US|hw
+System76|system76.com|US|hw
+Origin PC|originpc.com|US|hw
+CyberPowerPC|cyberpowerpc.com|US|hw
+iBuyPower|ibuypower.com|US|hw
+Puget Systems|pugetsystems.com|US|hw
+Digital Storm|digitalstorm.com|US|hw
+Velocity Micro|velocitymicro.com|US|hw
+Microsoft Store US|microsoft.com|US|hw
+Google Store|store.google.com|US|el
+OnePlus US|oneplus.com|US|el
+Sonos|sonos.com|US|el
+Bose US|bose.com|US|el
+GoPro|gopro.com|US|el
+DJI Store|store.dji.com|US|el
+Garmin US|garmin.com|US|el
+Swappa|swappa.com|US|el
+Back Market US|backmarket.com|US|el
+Gazelle|gazelle.com|US|el
+Sweetwater|sweetwater.com|US|el
+Guitar Center|guitarcenter.com|US|el
+Musician's Friend|musiciansfriend.com|US|el
+Reverb|reverb.com|US|el
+KEH Camera|keh.com|US|el
+MPB US|mpb.com|US|el
+GameStop|gamestop.com|US|li
+Woot|woot.com|US|el
+Mercari|mercari.com|US|el
+OfferUp|offerup.com|US|el
+Rakuten US|rakuten.com|US|el
+Sam's Club|samsclub.com|US|el
+BJ's|bjs.com|US|el
+Meijer|meijer.com|US|ca
+# ---------- EUA: casa e bricolage ----------
+Home Depot|homedepot.com|US|ca
+Lowe's|lowes.com|US|ca
+Wayfair|wayfair.com|US|ca
+IKEA US|ikea.com|US|ca
+Overstock|overstock.com|US|ca
+Kohl's|kohls.com|US|ca
+Macy's|macys.com|US|mo
+Crate & Barrel|crateandbarrel.com|US|ca
+Pottery Barn|potterybarn.com|US|ca
+West Elm|westelm.com|US|ca
+Williams Sonoma|williams-sonoma.com|US|ca
+Sur La Table|surlatable.com|US|ca
+Container Store|containerstore.com|US|ca
+Harbor Freight|harborfreight.com|US|ca
+Tractor Supply|tractorsupply.com|US|ca
+Ace Hardware|acehardware.com|US|ca
+Menards|menards.com|US|ca
+Northern Tool|northerntool.com|US|ca
+Grainger|grainger.com|US|ca
+McMaster-Carr|mcmaster.com|US|ca
+Zoro|zoro.com|US|ca
+Ashley Furniture|ashleyfurniture.com|US|ca
+Rooms To Go|roomstogo.com|US|ca
+La-Z-Boy|la-z-boy.com|US|ca
+Article|article.com|US|ca
+Etsy|etsy.com|US|ca
+Temu|temu.com|US|el
+Wish|wish.com|US|el
+Dollar General|dollargeneral.com|US|ca
+Chewy|chewy.com|US|ca
+Petco|petco.com|US|ca
+PetSmart|petsmart.com|US|ca
+LEGO US|lego.com|US|li
+Barnes & Noble|barnesandnoble.com|US|li
+Books-A-Million|booksamillion.com|US|li
+ThriftBooks|thriftbooks.com|US|li
+AbeBooks|abebooks.com|US|li
+# ---------- EUA: moda e desporto ----------
+Nordstrom|nordstrom.com|US|mo
+Zappos|zappos.com|US|mo
+6pm|6pm.com|US|mo
+Nike US|nike.com|US|sp
+Adidas US|adidas.com|US|sp
+REI|rei.com|US|sp
+Dick's Sporting Goods|dickssportinggoods.com|US|sp
+Academy Sports|academy.com|US|sp
+Cabela's|cabelas.com|US|sp
+Bass Pro Shops|basspro.com|US|sp
+Backcountry|backcountry.com|US|sp
+Moosejaw|moosejaw.com|US|sp
+Evo|evo.com|US|sp
+Fanatics|fanatics.com|US|sp
+Foot Locker|footlocker.com|US|mo
+Finish Line|finishline.com|US|mo
+Champs Sports|champssports.com|US|mo
+Journeys|journeys.com|US|mo
+DSW|dsw.com|US|mo
+Famous Footwear|famousfootwear.com|US|mo
+Gap|gap.com|US|mo
+Old Navy|oldnavy.com|US|mo
+H&M US|hm.com|US|mo
+Zara US|zara.com|US|mo
+Levi's|levi.com|US|mo
+JCPenney|jcpenney.com|US|mo
+Belk|belk.com|US|mo
+Dillard's|dillards.com|US|mo
+Lands' End|landsend.com|US|mo
+L.L.Bean|llbean.com|US|mo
+J.Crew|jcrew.com|US|mo
+Abercrombie|abercrombie.com|US|mo
+American Eagle|ae.com|US|mo
+Urban Outfitters|urbanoutfitters.com|US|mo
+ASOS US|asos.com|US|mo
+Lululemon|lululemon.com|US|sp
+Under Armour|underarmour.com|US|sp
+New Balance|newbalance.com|US|sp
+Skechers|skechers.com|US|mo
+Vans|vans.com|US|mo
+Converse|converse.com|US|mo
+Puma US|puma.com|US|sp
+Hoka|hoka.com|US|sp
+Brooks Running|brooksrunning.com|US|sp
+Columbia|columbia.com|US|sp
+The North Face|thenorthface.com|US|sp
+Patagonia|patagonia.com|US|sp
+Carhartt|carhartt.com|US|mo
+Dr. Martens US|drmartens.com|US|mo
+Crocs|crocs.com|US|mo
+Birkenstock US|birkenstock.com|US|mo
+Steve Madden|stevemadden.com|US|mo
+Shoe Carnival|shoecarnival.com|US|mo
+Eastbay|eastbay.com|US|sp
+Tennis Warehouse|tennis-warehouse.com|US|sp
+Golf Galaxy|golfgalaxy.com|US|sp
+PGA Tour Superstore|pgatoursuperstore.com|US|sp
+Sportsman's Warehouse|sportsmans.com|US|sp
+Scheels|scheels.com|US|sp
+Big 5|big5sports.com|US|sp
+Camping World|campingworld.com|US|sp
+West Marine|westmarine.com|US|sp
+Jenson USA|jensonusa.com|US|sp
+Competitive Cyclist|competitivecyclist.com|US|sp
+Poshmark|poshmark.com|US|mo
+ThredUp|thredup.com|US|mo
+Depop|depop.com|US|mo
+# ---------- EUA: saúde e beleza ----------
+Sephora US|sephora.com|US|sa
+Ulta|ulta.com|US|sa
+CVS|cvs.com|US|sa
+Walgreens|walgreens.com|US|sa
+iHerb|iherb.com|US|sa
+Vitacost|vitacost.com|US|sa
+GNC|gnc.com|US|sa
+Bath & Body Works|bathandbodyworks.com|US|sa
+# ---------- EUA: carros e motos ----------
+AutoZone|autozone.com|US|au
+O'Reilly Auto Parts|oreillyauto.com|US|au
+Advance Auto Parts|advanceautoparts.com|US|au
+NAPA|napaonline.com|US|au
+RockAuto|rockauto.com|US|au
+Pep Boys|pepboys.com|US|au
+CarParts.com|carparts.com|US|au
+Summit Racing|summitracing.com|US|au
+JEGS|jegs.com|US|au
+Tire Rack|tirerack.com|US|au
+Discount Tire|discounttire.com|US|au
+RevZilla|revzilla.com|US|mt
+Cycle Gear|cyclegear.com|US|mt
+Rocky Mountain ATV/MC|rockymountainatvmc.com|US|mt
+Dennis Kirk|denniskirk.com|US|mt
+Motorcycle Superstore|motorcyclesuperstore.com|US|mt
+Sportbike Track Gear|sportbiketrackgear.com|US|mt
+J&P Cycles|jpcycles.com|US|mt
+BikeBandit|bikebandit.com|US|mt
+# ---------- Canadá ----------
+Canada Computers|canadacomputers.com|CA|hw
+Memory Express|memoryexpress.com|CA|hw
+Best Buy Canada|bestbuy.ca|CA|el
+Newegg Canada|newegg.ca|CA|hw
+Walmart Canada|walmart.ca|CA|el
+Amazon Canada|amazon.ca|CA|el
+Canadian Tire|canadiantire.ca|CA|au
+Home Hardware|homehardware.ca|CA|ca
+Mountain Equipment Company|mec.ca|CA|sp
+Sport Chek|sportchek.ca|CA|sp
+# ---------- UE: Espanha ----------
+El Corte Inglés|elcorteingles.es|ES|el
+PcComponentes|pccomponentes.com|ES|hw
+MediaMarkt ES|mediamarkt.es|ES|el
+Fnac ES|fnac.es|ES|el
+Carrefour ES|carrefour.es|ES|el
+Worten ES|worten.es|ES|el
+Coolmod|coolmod.com|ES|hw
+Aussar|aussar.es|ES|hw
+Neobyte|neobyte.es|ES|hw
+PcBox|pcbox.com|ES|hw
+Xtremmedia|xtremmedia.com|ES|hw
+Amazon ES|amazon.es|ES|el
+Leroy Merlin ES|leroymerlin.es|ES|ca
+IKEA ES|ikea.com|ES|ca
+Decathlon ES|decathlon.es|ES|sp
+Zalando ES|zalando.es|ES|mo
+Wallapop|wallapop.com|ES|el
+Milanuncios|milanuncios.com|ES|el
+Casa del Libro|casadellibro.com|ES|li
+Motocard|motocard.com|ES|mt
+Norauto ES|norauto.es|ES|au
+Back Market ES|backmarket.es|ES|el
+# ---------- UE: Alemanha, Áustria, Suíça ----------
+MediaMarkt DE|mediamarkt.de|DE|el
+Saturn|saturn.de|DE|el
+Otto|otto.de|DE|el
+Notebooksbilliger|notebooksbilliger.de|DE|hw
+Alternate DE|alternate.de|DE|hw
+Mindfactory|mindfactory.de|DE|hw
+Caseking|caseking.de|DE|hw
+Cyberport|cyberport.de|DE|hw
+Computeruniverse|computeruniverse.net|DE|hw
+Conrad|conrad.de|DE|el
+Expert|expert.de|DE|el
+Kaufland|kaufland.de|DE|el
+Zalando DE|zalando.de|DE|mo
+About You|aboutyou.de|DE|mo
+Thalia|thalia.de|DE|li
+Bauhaus|bauhaus.info|DE|ca
+OBI|obi.de|DE|ca
+Hornbach|hornbach.de|DE|ca
+ATU|atu.de|DE|au
+Louis Motorrad|louis.de|DE|mt
+Polo Motorrad|polo-motorrad.com|DE|mt
+FC-Moto|fc-moto.de|DE|mt
+Autodoc DE|autodoc.de|DE|au
+Kleinanzeigen|kleinanzeigen.de|DE|el
+Idealo DE|idealo.de|DE|hw
+Geizhals DE|geizhals.de|DE|hw
+Sportscheck|sportscheck.com|DE|sp
+Douglas DE|douglas.de|DE|sa
+dm|dm.de|DE|sa
+Rossmann|rossmann.de|DE|sa
+Shop Apotheke|shop-apotheke.com|DE|sa
+Amazon DE|amazon.de|DE|el
+Willhaben|willhaben.at|AT|el
+Geizhals AT|geizhals.at|AT|hw
+Galaxus|galaxus.ch|CH|hw
+Digitec|digitec.ch|CH|hw
+Brack|brack.ch|CH|hw
+# ---------- UE: França ----------
+Fnac FR|fnac.com|FR|el
+Darty|darty.com|FR|el
+Boulanger|boulanger.com|FR|el
+LDLC|ldlc.com|FR|hw
+Materiel.net|materiel.net|FR|hw
+Cdiscount|cdiscount.com|FR|el
+Rue du Commerce|rueducommerce.fr|FR|el
+Grosbill|grosbill.com|FR|hw
+TopAchat|topachat.com|FR|hw
+Carrefour FR|carrefour.fr|FR|el
+Leclerc|e.leclerc|FR|el
+Auchan|auchan.fr|FR|el
+Leroy Merlin FR|leroymerlin.fr|FR|ca
+Castorama|castorama.fr|FR|ca
+Brico Dépôt|bricodepot.fr|FR|ca
+Decathlon FR|decathlon.fr|FR|sp
+Intersport FR|intersport.fr|FR|sp
+Zalando FR|zalando.fr|FR|mo
+La Redoute|laredoute.fr|FR|mo
+Vinted FR|vinted.fr|FR|mo
+Leboncoin|leboncoin.fr|FR|el
+Back Market FR|backmarket.fr|FR|el
+Oscaro|oscaro.com|FR|au
+Norauto FR|norauto.fr|FR|au
+Motoblouz|motoblouz.com|FR|mt
+Dafy Moto|dafy-moto.com|FR|mt
+Sephora FR|sephora.fr|FR|sa
+Nocibé|nocibe.fr|FR|sa
+Cultura|cultura.com|FR|li
+Micromania|micromania.fr|FR|li
+King Jouet|kingjouet.com|FR|li
+Amazon FR|amazon.fr|FR|el
+# ---------- UE: Itália ----------
+Amazon IT|amazon.it|IT|el
+MediaWorld|mediaworld.it|IT|el
+Unieuro|unieuro.it|IT|el
+Euronics IT|euronics.it|IT|el
+ePRICE|eprice.it|IT|el
+Trony|trony.it|IT|el
+Monclick|monclick.it|IT|hw
+Leroy Merlin IT|leroymerlin.it|IT|ca
+Decathlon IT|decathlon.it|IT|sp
+Zalando IT|zalando.it|IT|mo
+Subito|subito.it|IT|el
+Trovaprezzi|trovaprezzi.it|IT|hw
+Douglas IT|douglas.it|IT|sa
+Mondadori Store|mondadoristore.it|IT|li
+IBS|ibs.it|IT|li
+laFeltrinelli|lafeltrinelli.it|IT|li
+# ---------- UE: Países Baixos e Bélgica ----------
+Bol|bol.com|NL|el
+Coolblue NL|coolblue.nl|NL|el
+MediaMarkt NL|mediamarkt.nl|NL|el
+Alternate NL|alternate.nl|NL|hw
+Azerty|azerty.nl|NL|hw
+Megekko|megekko.nl|NL|hw
+Tweakers Pricewatch|tweakers.net|NL|hw
+Marktplaats|marktplaats.nl|NL|el
+Wehkamp|wehkamp.nl|NL|mo
+Blokker|blokker.nl|NL|ca
+Gamma|gamma.nl|NL|ca
+Karwei|karwei.nl|NL|ca
+Decathlon NL|decathlon.nl|NL|sp
+Zalando NL|zalando.nl|NL|mo
+Kruidvat|kruidvat.nl|NL|sa
+Coolblue BE|coolblue.be|BE|el
+Krefel|krefel.be|BE|el
+Vanden Borre|vandenborre.be|BE|el
+2dehands|2dehands.be|BE|el
+Standaard Boekhandel|standaardboekhandel.be|BE|li
+# ---------- UE: Polónia, Chéquia, Roménia, Grécia, Hungria ----------
+Allegro|allegro.pl|PL|el
+Media Expert|mediaexpert.pl|PL|el
+RTV Euro AGD|euro.com.pl|PL|el
+x-kom|x-kom.pl|PL|hw
+Morele|morele.net|PL|hw
+Komputronik|komputronik.pl|PL|hw
+OLX PL|olx.pl|PL|el
+Ceneo|ceneo.pl|PL|hw
+Empik|empik.com|PL|li
+Alza CZ|alza.cz|CZ|hw
+CZC|czc.cz|CZ|hw
+Mall CZ|mall.cz|CZ|el
+Heureka|heureka.cz|CZ|el
+Datart|datart.cz|CZ|el
+Notino CZ|notino.cz|CZ|sa
+eMAG|emag.ro|RO|el
+PC Garage|pcgarage.ro|RO|hw
+Skroutz|skroutz.gr|GR|el
+Public|public.gr|GR|el
+Plaisio|plaisio.gr|GR|hw
+Kotsovolos|kotsovolos.gr|GR|el
+Árukereső|arukereso.hu|HU|el
+# ---------- UE: Nórdicos e Irlanda ----------
+Elgiganten SE|elgiganten.se|SE|el
+Komplett SE|komplett.se|SE|hw
+Webhallen|webhallen.com|SE|hw
+Inet|inet.se|SE|hw
+Prisjakt|prisjakt.nu|SE|hw
+CDON|cdon.se|SE|el
+NetOnNet|netonnet.se|SE|el
+Tradera|tradera.com|SE|el
+Blocket|blocket.se|SE|el
+Clas Ohlson|clasohlson.com|SE|ca
+Proshop DK|proshop.dk|DK|hw
+Elkjøp|elkjop.no|NO|el
+Finn|finn.no|NO|el
+Verkkokauppa|verkkokauppa.com|FI|el
+Harvey Norman IE|harveynorman.ie|IE|el
+DID Electrical|did.ie|IE|el
+Currys IE|currys.ie|IE|el
+Adverts.ie|adverts.ie|IE|el
+DoneDeal|donedeal.ie|IE|el
+# ---------- Reino Unido ----------
+Currys|currys.co.uk|GB|el
+Argos|argos.co.uk|GB|el
+Scan|scan.co.uk|GB|hw
+Overclockers UK|overclockers.co.uk|GB|hw
+Ebuyer|ebuyer.com|GB|hw
+CCL Online|cclonline.com|GB|hw
+Box|box.co.uk|GB|hw
+Very|very.co.uk|GB|el
+John Lewis|johnlewis.com|GB|el
+AO|ao.com|GB|el
+Screwfix|screwfix.com|GB|ca
+Halfords|halfords.com|GB|au
+B&Q|diy.com|GB|ca
+Sports Direct|sportsdirect.com|GB|sp
+JD Sports|jdsports.co.uk|GB|sp
+Boots|boots.com|GB|sa
+Superdrug|superdrug.com|GB|sa
+Waterstones|waterstones.com|GB|li
+Gumtree UK|gumtree.com|GB|el
+Amazon UK|amazon.co.uk|GB|el
+eBay UK|ebay.co.uk|GB|el
+# ---------- Mundo: Américas ----------
+Mercado Libre MX|mercadolibre.com.mx|MX|el
+Mercado Libre AR|mercadolibre.com.ar|AR|el
+Magazine Luiza|magazineluiza.com.br|BR|el
+Americanas|americanas.com.br|BR|el
+Casas Bahia|casasbahia.com.br|BR|el
+Submarino|submarino.com.br|BR|el
+KaBuM|kabum.com.br|BR|hw
+Pichau|pichau.com.br|BR|hw
+Terabyte Shop|terabyteshop.com.br|BR|hw
+Shopee BR|shopee.com.br|BR|el
+# ---------- Mundo: Ásia ----------
+Rakuten JP|rakuten.co.jp|JP|el
+Yodobashi|yodobashi.com|JP|el
+Bic Camera|biccamera.com|JP|el
+Amazon JP|amazon.co.jp|JP|el
+Kakaku|kakaku.com|JP|hw
+Coupang|coupang.com|KR|el
+Gmarket|gmarket.co.kr|KR|el
+11st|11st.co.kr|KR|el
+JD.com|jd.com|CN|el
+Tmall|tmall.com|CN|el
+Taobao|taobao.com|CN|el
+Banggood|banggood.com|CN|el
+DHgate|dhgate.com|CN|el
+LightInTheBox|lightinthebox.com|CN|el
+TomTop|tomtop.com|CN|el
+Flipkart|flipkart.com|IN|el
+Snapdeal|snapdeal.com|IN|el
+Amazon IN|amazon.in|IN|el
+Croma|croma.com|IN|el
+Reliance Digital|reliancedigital.in|IN|el
+Myntra|myntra.com|IN|mo
+Shopee SG|shopee.sg|SG|el
+Lazada SG|lazada.sg|SG|el
+Tokopedia|tokopedia.com|ID|el
+# ---------- Mundo: Médio Oriente, África, Turquia ----------
+Noon|noon.com|AE|el
+Amazon AE|amazon.ae|AE|el
+Sharaf DG|sharafdg.com|AE|el
+Jumia NG|jumia.com.ng|NG|el
+Takealot|takealot.com|ZA|el
+Hepsiburada|hepsiburada.com|TR|el
+Trendyol|trendyol.com|TR|mo
+N11|n11.com|TR|el
+# ---------- Mundo: Oceânia ----------
+JB Hi-Fi|jbhifi.com.au|AU|el
+Harvey Norman AU|harveynorman.com.au|AU|el
+Officeworks|officeworks.com.au|AU|hw
+Bunnings|bunnings.com.au|AU|ca
+Kogan|kogan.com|AU|el
+Catch|catch.com.au|AU|el
+Scorptec|scorptec.com.au|AU|hw
+PC Case Gear|pccasegear.com|AU|hw
+Umart|umart.com.au|AU|hw
+Centrecom|centrecom.com.au|AU|hw
+Mwave|mwave.com.au|AU|hw
+The Good Guys|thegoodguys.com.au|AU|el
+Rebel Sport|rebelsport.com.au|AU|sp
+Supercheap Auto|supercheapauto.com.au|AU|au
+Repco|repco.com.au|AU|au
+Gumtree AU|gumtree.com.au|AU|el
+Amazon AU|amazon.com.au|AU|el
+Noel Leeming|noelleeming.co.nz|NZ|el
+PB Tech|pbtech.co.nz|NZ|hw
+Trade Me|trademe.co.nz|NZ|el
+The Warehouse|thewarehouse.co.nz|NZ|ca

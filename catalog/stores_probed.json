@@ -1,0 +1,698 @@
+{
+ "alternate": {
+  "search_url": "https://www.alternate.pt/listing.xhtml?q={q}",
+  "base_url": "https://www.alternate.pt",
+  "country": "DE",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "clickfiel": {
+  "search_url": "https://www.clickfiel.pt/pesquisa?s={q}",
+  "base_url": "https://www.clickfiel.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "coolmod": {
+  "search_url": "https://www.coolmod.com/?s={q}",
+  "base_url": "https://www.coolmod.com",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "maxmat": {
+  "search_url": "https://www.maxmat.pt/?id=36&term={q}",
+  "base_url": "https://www.maxmat.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "bazar_desportivo": {
+  "search_url": "https://www.bzronline.com/?id=36&term={q}",
+  "base_url": "https://www.bazardesportivo.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "tiffosi": {
+  "search_url": "https://www.tiffosi.com/?id=36&term={q}",
+  "base_url": "https://www.tiffosi.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "farmacia_em_casa": {
+  "search_url": "https://www.farmaciaemcasa.pt/search?q={q}&options%5Bprefix%5D=last&type=product%2Carticle%2Cpage",
+  "base_url": "https://www.farmaciaemcasa.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "auchan": {
+  "search_url": "https://www.auchan.pt/pt/pesquisa?q={q}&lang=null",
+  "base_url": "https://www.auchan.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "primor": {
+  "search_url": "https://www.primor.eu/es_es/catalogsearch/result/?q={q}",
+  "base_url": "https://www.primor.eu",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "versus_gamers": {
+  "search_url": "https://www.vsgamers.es/search?q={q}",
+  "base_url": "https://www.vsgamers.es",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "cybertek": {
+  "search_url": "https://www.cybertek.fr/?s={q}",
+  "base_url": "https://www.cybertek.fr",
+  "country": "FR",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "tien21": {
+  "search_url": "https://www.tien21.es/?s={q}",
+  "base_url": "https://www.tien21.es",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "nilmoto": {
+  "search_url": "https://www.nilmoto.com/?s={q}",
+  "base_url": "https://www.nilmoto.com",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "moto"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "motos_garrido": {
+  "search_url": "https://www.motosgarrido.com/buscar?s={q}&controller=search",
+  "base_url": "https://www.motosgarrido.com",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "moto"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "farmacia_turcifalense": {
+  "search_url": "https://www.farmaciaturcifalense.com/pt/catalogsearch/result/?q={q}",
+  "base_url": "https://www.farmaciaturcifalense.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "springfield": {
+  "search_url": "https://myspringfield.com/pt/pt/search?q={q}",
+  "base_url": "https://myspringfield.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "todojuguete": {
+  "search_url": "https://todojuguete.es/busqueda?s={q}&controller=search",
+  "base_url": "https://www.todojuguete.es",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "speedway": {
+  "search_url": "https://www.speedway.fr/recherche?search_query={q}",
+  "base_url": "https://www.speedway.fr",
+  "country": "FR",
+  "currency": "EUR",
+  "verticals": [
+   "moto"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "cortefiel": {
+  "search_url": "https://cortefiel.com/pt/pt/search?q={q}",
+  "base_url": "https://cortefiel.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "women_secret": {
+  "search_url": "https://womensecret.com/pt/pt/search?q={q}",
+  "base_url": "https://womensecret.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "fifty_outlet": {
+  "search_url": "https://fiftyoutlet.com/pt/pt/search?q={q}",
+  "base_url": "https://fiftyoutlet.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "pedro_del_hierro": {
+  "search_url": "https://pedrodelhierro.com/pt/pt/search?q={q}",
+  "base_url": "https://pedrodelhierro.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "toy_planet": {
+  "search_url": "https://www.toyplanet.es/search?q={q}",
+  "base_url": "https://www.toyplanet.es",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "b_q": {
+  "search_url": "https://www.diy.com/search?term={q}",
+  "base_url": "https://www.diy.com",
+  "country": "GB",
+  "currency": "GBP",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "walmart": {
+  "search_url": "https://www.walmart.com/search?q={q}",
+  "base_url": "https://www.walmart.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "probikeshop": {
+  "search_url": "https://probikeshop.pt/search?q={q}",
+  "base_url": "https://www.probikeshop.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "castorama": {
+  "search_url": "https://www.castorama.fr/search?term={q}",
+  "base_url": "https://www.castorama.fr",
+  "country": "FR",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "note": {
+  "search_url": "https://noteonline.pt/search?q={q}",
+  "base_url": "https://noteonline.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "spada_clothing": {
+  "search_url": "https://www.spadaclothing.co.uk/search?q={q}&options%5Bprefix%5D=last",
+  "base_url": "https://www.spadaclothing.co.uk",
+  "country": "GB",
+  "currency": "GBP",
+  "verticals": [
+   "moto"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "lands_end": {
+  "search_url": "https://www.landsend.com/search/S-xea?q={q}",
+  "base_url": "https://www.landsend.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "6pm": {
+  "search_url": "https://www.6pm.com/search?term={q}",
+  "base_url": "https://www.6pm.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "farmacia_d_arrabida": {
+  "search_url": "https://www.farmaciadarrabida.pt/pesquisa?search_query={q}",
+  "base_url": "https://www.farmaciadarrabida.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "evo": {
+  "search_url": "https://www.evo.com/search?q={q}&type=product",
+  "base_url": "https://www.evo.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "vitacost": {
+  "search_url": "https://www.vitacost.com/search?q={q}&type=product",
+  "base_url": "https://www.vitacost.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "puma_us": {
+  "search_url": "https://eu.puma.com/de/en/search?q={q}",
+  "base_url": "https://www.puma.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "walmart_canada": {
+  "search_url": "https://www.walmart.ca/search?q={q}",
+  "base_url": "https://www.walmart.ca",
+  "country": "CA",
+  "currency": "CAD",
+  "verticals": [
+   "tech"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "brack": {
+  "search_url": "https://www.brack.ch/search?query={q}",
+  "base_url": "https://www.brack.ch",
+  "country": "CH",
+  "currency": "CHF",
+  "verticals": [
+   "tech"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "alternate_de": {
+  "search_url": "https://www.alternate.de/?s={q}&post_type=product",
+  "base_url": "https://www.alternate.de",
+  "country": "DE",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "alternate_nl": {
+  "search_url": "https://www.alternate.nl/?s={q}",
+  "base_url": "https://www.alternate.nl",
+  "country": "NL",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "plaisio": {
+  "search_url": "https://www.plaisio.gr/search?query={q}",
+  "base_url": "https://www.plaisio.gr",
+  "country": "GR",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "dafy_moto": {
+  "search_url": "https://www.dafy-moto.com/search?q={q}",
+  "base_url": "https://www.dafy-moto.com",
+  "country": "FR",
+  "currency": "EUR",
+  "verticals": [
+   "moto"
+  ],
+  "region": "EU",
+  "probed_at": "2026-11-03"
+ },
+ "mwave": {
+  "search_url": "https://www.mwave.com.au/search?q={q}&type=product",
+  "base_url": "https://www.mwave.com.au",
+  "country": "AU",
+  "currency": "AUD",
+  "verticals": [
+   "tech"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "motoponto": {
+  "search_url": "https://www.motoponto.pt/search?q={q}&type=product",
+  "base_url": "https://www.motoponto.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "moto"
+  ],
+  "api": "shopify",
+  "region": "PT",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "macnificos": {
+  "search_url": "https://www.macnificos.com/search?q={q}&type=product",
+  "base_url": "https://www.macnificos.com",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "api": "shopify",
+  "region": "EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "life_informatica": {
+  "search_url": "https://lifeinformatica.com/?s={q}&post_type=product",
+  "base_url": "https://lifeinformatica.com",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "api": "woocommerce",
+  "region": "EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "drim": {
+  "search_url": "https://www.drim.es/{q}?_q={q}&map=ft",
+  "base_url": "https://www.drim.es",
+  "country": "ES",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "api": "vtex",
+  "region": "EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "planeta_huerto": {
+  "search_url": "https://www.planetahuerto.pt/search?q={q}&type=product",
+  "base_url": "https://www.planetahuerto.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "PT",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "bricomarche": {
+  "search_url": "https://www.bricomarche.pt/?s={q}&post_type=product",
+  "base_url": "https://www.bricomarche.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "api": "woocommerce",
+  "region": "PT",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "seaside": {
+  "search_url": "https://www.seaside.pt/?s={q}&post_type=product",
+  "base_url": "https://www.seaside.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "api": "woocommerce",
+  "region": "PT",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "quebramar": {
+  "search_url": "https://quebramar.com/search?q={q}&type=product",
+  "base_url": "https://quebramar.com",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "PT",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "keen": {
+  "search_url": "https://keenfootwear.com/search?q={q}&type=product",
+  "base_url": "https://keenfootwear.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "kith": {
+  "search_url": "https://kith.com/search?q={q}&type=product",
+  "base_url": "https://kith.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "cole_haan": {
+  "search_url": "https://colehaan.com/search?q={q}&type=product",
+  "base_url": "https://colehaan.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "fenty_beauty": {
+  "search_url": "https://fentybeauty.com/search?q={q}&type=product",
+  "base_url": "https://fentybeauty.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "function_of_beauty": {
+  "search_url": "https://functionofbeauty.com/search?q={q}&type=product",
+  "base_url": "https://functionofbeauty.com",
+  "country": "US",
+  "currency": "USD",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "lakeland": {
+  "search_url": "https://lakeland.co.uk/search?q={q}&type=product",
+  "base_url": "https://lakeland.co.uk",
+  "country": "GB",
+  "currency": "GBP",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "dunelm": {
+  "search_url": "https://www.dunelm.com/search?q={q}",
+  "base_url": "https://dunelm.com",
+  "country": "GB",
+  "currency": "GBP",
+  "verticals": [
+   "general"
+  ],
+  "region": "NON_EU",
+  "probed_at": "2026-11-03"
+ },
+ "escentual": {
+  "search_url": "https://escentual.com/search?q={q}&type=product",
+  "base_url": "https://escentual.com",
+  "country": "GB",
+  "currency": "GBP",
+  "verticals": [
+   "general"
+  ],
+  "api": "shopify",
+  "region": "NON_EU",
+  "probed_at": "2026-11-03",
+  "fetch": "http"
+ },
+ "kuantokusta": {
+  "search_url": "https://www.kuantokusta.pt/search?q={q}",
+  "base_url": "https://kuantokusta.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "tech"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ },
+ "make_up_store_pt": {
+  "search_url": "https://makeupstore.pt/search?q={q}",
+  "base_url": "https://makeupstore.pt",
+  "country": "PT",
+  "currency": "EUR",
+  "verticals": [
+   "general"
+  ],
+  "region": "PT",
+  "probed_at": "2026-11-03"
+ }
+}

@@ -1,0 +1,83 @@
+"""Via rápida: pedido HTTP simples (sem browser). 0,3 a 1,5 s por página contra 2 a 5 s do browser.
+
+Só serve em lojas que entregam a lista de produtos no HTML inicial e não bloqueiam clientes sem browser
+(medido: ~30% das lojas). Quando falha, o scraper usa o browser. Nunca contorna captchas nem desafios:
+se a loja pede prova de que somos humanos, desistimos desta via."""
+import ipaddress
+import random
+import socket
+from typing import Optional
+
+import httpx
+
+from backend.agents.group2_search.anti_block import browser_headers
+from backend.agents.group2_search.block_detector import detect_block
+from backend.services.site_security import is_public_ip
+
+MIN_BYTES = 1500          # abaixo disto é uma página de erro/bloqueio, não uma listagem
+DEFAULT_TIMEOUT = 8.0
+
+
+class HttpFetchError(Exception):
+    """O pedido simples não serve (bloqueio, erro, página vazia). O chamador passa ao browser."""
+
+    def __init__(self, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
+
+
+_client: Optional[httpx.Client] = None
+
+
+def _guard_public_host(request: httpx.Request) -> None:
+    """Corre em CADA pedido, incluindo redirecionamentos: recusa endereços internos/privados (SSRF).
+    Sem isto, um site podia redirecionar o servidor para http://127.0.0.1/... ou para a rede local."""
+    host = request.url.host
+    try:
+        ipaddress.ip_address(host)
+        ips = [host]
+    except ValueError:
+        try:
+            ips = sorted({i[4][0] for i in socket.getaddrinfo(host, request.url.port or 443, proto=socket.IPPROTO_TCP)})
+        except OSError as e:
+            raise httpx.ConnectError(f"DNS falhou para {host}") from e
+    if not ips or not all(is_public_ip(ip) for ip in ips):
+        raise httpx.RequestError(f"endereço interno bloqueado: {host}")
+
+
+def _get_client() -> httpx.Client:
+    global _client
+    if _client is None:
+        _client = httpx.Client(
+            follow_redirects=True,
+            timeout=httpx.Timeout(DEFAULT_TIMEOUT, connect=5.0),
+            limits=httpx.Limits(max_connections=40, max_keepalive_connections=20),
+            event_hooks={"request": [_guard_public_host]},
+        )
+    return _client
+
+
+def fetch_http(url: str, country: str = "PT", timeout: float = DEFAULT_TIMEOUT,
+               headers: Optional[dict] = None) -> str:
+    """HTML (ou JSON de uma API) por HTTP simples. Levanta HttpFetchError se não for utilizável.
+    headers: cabeçalhos a juntar/substituir (ex.: Accept: application/json para APIs de plataformas)."""
+    try:
+        resp = _get_client().get(url, headers={**browser_headers(country), **(headers or {})}, timeout=timeout)
+    except httpx.HTTPError as e:
+        raise HttpFetchError(f"{type(e).__name__}: {e}") from e
+    if resp.status_code >= 400:
+        raise HttpFetchError(f"HTTP {resp.status_code}", resp.status_code)
+    ctype = resp.headers.get("content-type", "")
+    if ctype and "html" not in ctype and "xml" not in ctype and "json" not in ctype:
+        raise HttpFetchError(f"tipo inesperado: {ctype}", resp.status_code)
+    html = resp.text
+    if len(html) < MIN_BYTES and "json" not in ctype:        # respostas JSON de APIs podem ser curtas
+        raise HttpFetchError(f"página demasiado pequena ({len(html)} bytes)", resp.status_code)
+    reason = detect_block(html)
+    if reason:
+        raise HttpFetchError(f"bloqueio: {reason}", resp.status_code)
+    return html
+
+
+def jitter(lo: float = 0.05, hi: float = 0.25) -> float:
+    return random.uniform(lo, hi)

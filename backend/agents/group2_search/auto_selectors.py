@@ -48,6 +48,10 @@ TITLE_CANDIDATES = [
     "h1 a", "h2 a", "h3 a", "h4 a", "h5 a", "h6 a",
     "h1", "h2", "h3", "h4", "h5", "h6",
     "[class*=title] a", "[class*=name] a", "[class*=title]", "[class*=name]",
+    # outras línguas: nome/titulo (pt), nombre/titulo (es), titre/nom (fr), titel/name (de), naam (nl), nome (it)
+    "[class*=titulo] a", "[class*=nome] a", "[class*=nombre] a", "[class*=titre] a", "[class*=titel] a",
+    "[class*=naam] a", "[class*=titulo]", "[class*=nome]", "[class*=nombre]", "[class*=titre]",
+    "[class*=titel]", "[class*=naam]",
 ]
 LAYOUT_CLASS = re.compile(
     r"^(col|row|large|medium|small|xs|sm|md|lg|xl|xxl|span|flex|grid|relative|absolute|block|inline|"
@@ -240,9 +244,9 @@ def _candidate_selectors(leaves: list[Tag]) -> list[tuple[str, int]]:
     return out
 
 
-def propose(html: str) -> Optional[dict]:
+def propose(html: str, soup: Optional[BeautifulSoup] = None) -> Optional[dict]:
     """Devolve {card, title, price, link, n_cards, cov_*, flags, samples} ou None."""
-    soup = BeautifulSoup(html, "lxml")
+    soup = soup or BeautifulSoup(html, "lxml")
     leaves = _price_leaves(soup)
     if len(leaves) < MIN_CARDS:
         return None

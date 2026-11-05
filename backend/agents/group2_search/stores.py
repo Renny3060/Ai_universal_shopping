@@ -169,11 +169,12 @@ STORES = {
 
 
 import json as _json
-from backend.config import DATA_DIR as _DATA_DIR
+from backend.config import BASE_DIR as _BASE_DIR, DATA_DIR as _DATA_DIR
 
 
-def _load_auto_stores() -> None:
-    path = _DATA_DIR / "stores_auto.json"
+def _load_auto_stores(filename: str = "stores_auto.json", directory=None) -> None:
+    """Junta ao registo as lojas de <directory>/<filename> (por defeito data/; nunca substitui uma que já exista)."""
+    path = (directory or _DATA_DIR) / filename
     if not path.exists():
         return
     try:
@@ -186,9 +187,23 @@ def _load_auto_stores() -> None:
 
 
 _load_auto_stores()
+try:                                      # lojas de APIs oficiais: só existem se houver chave no .env
+    from backend.agents.group2_search.official_apis import official_stores as _official_stores
+    for _k, _cfg in _official_stores().items():
+        STORES.setdefault(_k, _cfg)
+except Exception:                         # noqa: BLE001 - uma API mal configurada nunca impede o arranque
+    pass
+_load_auto_stores("stores_probed.json")     # lojas ativadas pelo sondador (scripts.activate_catalog)
+_load_auto_stores("stores_probed.json", _BASE_DIR / "catalog")   # semente versionada: um servidor novo arranca já com estas lojas
 
 # Tipo de loja (não vem do registo automático, que pode ser regenerado).
 _STORE_KINDS = {"bertrand": "books", "almedina": "books"}
 for _k, _kind in _STORE_KINDS.items():
     if _k in STORES:
         STORES[_k]["kind"] = _kind
+
+
+# Pedidos de remoção: lojas desligadas por configuração (DISABLED_STORES) saem de todas as pesquisas, em qualquer origem do registo.
+from backend.config import settings as _settings
+for _k in _settings.disabled_store_set:
+    STORES.pop(_k, None)

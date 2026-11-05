@@ -4,6 +4,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from backend.agents.group2_search.html_scripts import script_blocks
 from backend.utils.parsing import parse_price
 
 JSONLD_SELECTOR = 'script[type="application/ld+json"]'
@@ -52,15 +53,25 @@ def _price_of(offers: Any) -> tuple[Optional[float], Optional[str], bool]:
     return None, None, True
 
 
-def extract_products(html: str, base_url: str = "") -> list[dict]:
+def _ld_texts(html: str, soup: Optional[BeautifulSoup]) -> Iterator[str]:
+    """Conteúdo de cada <script type="application/ld+json">. Sem `soup`, lê por regex (sem construir o DOM)."""
+    if soup is not None:
+        for block in soup.select(JSONLD_SELECTOR):
+            yield block.string or block.get_text() or ""
+        return
+    for attrs, body in script_blocks(html):
+        if "ld+json" in attrs.lower():
+            yield body.strip()
+
+
+def _extract_products(html: str, base_url: str = "", soup: Optional[BeautifulSoup] = None) -> list[dict]:
     """Produtos com nome, URL e preço único no JSON-LD da página (schema.org).
     Funciona em muitas lojas sem seletores CSS. Devolve [] se a loja não o publicar."""
-    soup = BeautifulSoup(html, "lxml")
     out: list[dict] = []
     seen: set[str] = set()
-    for block in soup.select(JSONLD_SELECTOR):
+    for text in _ld_texts(html, soup):
         try:
-            data = json.loads(block.string or block.get_text() or "")
+            data = json.loads(text)
         except (ValueError, TypeError):
             continue
         for prod in _walk(data):
@@ -90,3 +101,11 @@ def extract_products(html: str, base_url: str = "") -> list[dict]:
                 "in_stock": in_stock,
             })
     return out
+
+
+def extract_products(html: str, base_url: str = "", soup: Optional[BeautifulSoup] = None) -> list[dict]:
+    """Igual a `_extract_products`, mas uma página hostil (JSON aninhado a milhares de níveis) devolve [] em vez de rebentar."""
+    try:
+        return _extract_products(html, base_url, soup)
+    except RecursionError:
+        return []

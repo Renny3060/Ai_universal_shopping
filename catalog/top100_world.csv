@@ -1,0 +1,119 @@
+rank,name,domain,country,cat,search
+1,Amazon US,amazon.com,US,ge,https://www.amazon.com/s?k={q}
+2,Taobao,taobao.com,CN,ge,https://s.taobao.com/search?q={q}
+3,Tmall,tmall.com,CN,ge,https://list.tmall.com/search_product.htm?q={q}
+4,JD.com,jd.com,CN,el,https://search.jd.com/Search?keyword={q}
+5,Pinduoduo,yangkeduo.com,CN,ge,https://mobile.yangkeduo.com/search_result.html?search_key={q}
+6,Walmart,walmart.com,US,ge,https://www.walmart.com/search?q={q}
+7,eBay US,ebay.com,US,ge,https://www.ebay.com/sch/i.html?_nkw={q}
+8,AliExpress,aliexpress.com,CN,ge,https://www.aliexpress.com/wholesale?SearchText={q}
+9,Shopee,shopee.sg,SG,ge,https://shopee.sg/search?keyword={q}
+10,Temu,temu.com,US,ge,https://www.temu.com/search_result.html?search_key={q}
+11,Shein,shein.com,US,mo,https://www.shein.com/pdsearch/{slug}/
+12,Mercado Livre,mercadolivre.com.br,BR,ge,https://lista.mercadolivre.com.br/{slug}
+13,Mercado Libre México,mercadolibre.com.mx,MX,ge,https://listado.mercadolibre.com.mx/{slug}
+14,Mercado Libre Argentina,mercadolibre.com.ar,AR,ge,https://listado.mercadolibre.com.ar/{slug}
+15,Rakuten Ichiba,rakuten.co.jp,JP,ge,https://search.rakuten.co.jp/search/mall/{q}/
+16,Amazon Japão,amazon.co.jp,JP,ge,https://www.amazon.co.jp/s?k={q}
+17,Amazon Reino Unido,amazon.co.uk,GB,ge,https://www.amazon.co.uk/s?k={q}
+18,Amazon Alemanha,amazon.de,DE,ge,https://www.amazon.de/s?k={q}
+19,Amazon França,amazon.fr,FR,ge,https://www.amazon.fr/s?k={q}
+20,Amazon Itália,amazon.it,IT,ge,https://www.amazon.it/s?k={q}
+21,Amazon Espanha,amazon.es,ES,ge,https://www.amazon.es/s?k={q}
+22,Amazon Países Baixos,amazon.nl,NL,ge,https://www.amazon.nl/s?k={q}
+23,Amazon Suécia,amazon.se,SE,ge,https://www.amazon.se/s?k={q}
+24,Amazon Polónia,amazon.pl,PL,ge,https://www.amazon.pl/s?k={q}
+25,Amazon Canadá,amazon.ca,CA,ge,https://www.amazon.ca/s?k={q}
+26,Amazon Índia,amazon.in,IN,ge,https://www.amazon.in/s?k={q}
+27,Amazon Brasil,amazon.com.br,BR,ge,https://www.amazon.com.br/s?k={q}
+28,Amazon México,amazon.com.mx,MX,ge,https://www.amazon.com.mx/s?k={q}
+29,Amazon Austrália,amazon.com.au,AU,ge,https://www.amazon.com.au/s?k={q}
+30,Amazon Emirados,amazon.ae,AE,ge,https://www.amazon.ae/s?k={q}
+31,Amazon Arábia Saudita,amazon.sa,SA,ge,https://www.amazon.sa/s?k={q}
+32,Alibaba.com,alibaba.com,CN,ge,https://www.alibaba.com/trade/search?SearchText={q}
+33,Flipkart,flipkart.com,IN,ge,https://www.flipkart.com/search?q={q}
+34,Coupang,coupang.com,KR,ge,https://www.coupang.com/np/search?q={q}
+35,Lazada Malásia,lazada.com.my,MY,ge,https://www.lazada.com.my/catalog/?q={q}
+36,Tokopedia,tokopedia.com,ID,ge,https://www.tokopedia.com/search?q={q}
+37,Noon,noon.com,AE,ge,https://www.noon.com/uae-en/search/?q={q}
+38,Trendyol,trendyol.com,TR,ge,https://www.trendyol.com/sr?q={q}
+39,Hepsiburada,hepsiburada.com,TR,ge,https://www.hepsiburada.com/ara?q={q}
+40,Allegro,allegro.pl,PL,ge,https://allegro.pl/listing?string={q}
+41,Otto,otto.de,DE,ge,https://www.otto.de/suche/{slug}/
+42,Bol,bol.com,NL,ge,https://www.bol.com/nl/nl/s/?searchtext={q}
+43,Cdiscount,cdiscount.com,FR,ge,https://www.cdiscount.com/search/10/{slug}.html
+44,Fnac França,fnac.com,FR,el,https://www.fnac.com/SearchResult/ResultList.aspx?Search={q}
+45,MediaMarkt Alemanha,mediamarkt.de,DE,el,https://www.mediamarkt.de/de/search.html?query={q}
+46,Saturn,saturn.de,DE,el,https://www.saturn.de/de/search.html?query={q}
+47,Coolblue,coolblue.nl,NL,el,https://www.coolblue.nl/en/search?query={q}
+48,Zalando Portugal,zalando.pt,PT,mo,https://www.zalando.pt/catalogo/?q={q}
+49,ASOS,asos.com,GB,mo,https://www.asos.com/search/?q={q}
+50,H&M,hm.com,SE,mo,https://www2.hm.com/pt_pt/search-results.html?q={q}
+51,Zara,zara.com,ES,mo,https://www.zara.com/pt/pt/search?searchTerm={q}
+52,IKEA,ikea.com,SE,ca,https://www.ikea.com/pt/pt/search/?q={q}
+53,Decathlon Portugal,decathlon.pt,FR,sp,https://www.decathlon.pt/search?Ntt={q}
+54,Leroy Merlin Portugal,leroymerlin.pt,FR,ca,https://www.leroymerlin.pt/pesquisa?q={q}
+55,Carrefour França,carrefour.fr,FR,ge,https://www.carrefour.fr/s?q={q}
+56,Tesco,tesco.com,GB,ge,https://www.tesco.com/groceries/en-GB/search?query={q}
+57,Argos,argos.co.uk,GB,ge,https://www.argos.co.uk/search/{slug}/
+58,Currys,currys.co.uk,GB,el,https://www.currys.co.uk/search?q={q}
+59,John Lewis,johnlewis.com,GB,ge,https://www.johnlewis.com/search?search-term={q}
+60,Idealo Portugal,idealo.pt,DE,ge,https://www.idealo.pt/resultados.html?q={q}
+61,PcComponentes,pccomponentes.com,ES,hw,https://www.pccomponentes.com/buscar/?query={q}
+62,Worten,worten.pt,PT,el,https://www.worten.pt/search?query={q}
+63,El Corte Inglés,elcorteingles.pt,ES,ge,https://www.elcorteingles.pt/pesquisar/?s={q}
+64,Kaufland,kaufland.de,DE,ge,https://www.kaufland.de/s/?search_value={q}
+65,Target,target.com,US,ge,https://www.target.com/s?searchTerm={q}
+66,Costco,costco.com,US,ge,https://www.costco.com/CatalogSearch?keyword={q}
+67,Home Depot,homedepot.com,US,ca,https://www.homedepot.com/s/{q}
+68,Lowe's,lowes.com,US,ca,https://www.lowes.com/search?searchTerm={q}
+69,Best Buy,bestbuy.com,US,el,https://www.bestbuy.com/site/searchpage.jsp?st={q}
+70,Newegg,newegg.com,US,hw,https://www.newegg.com/p/pl?d={q}
+71,B&H Photo,bhphotovideo.com,US,el,https://www.bhphotovideo.com/c/search?q={q}
+72,Wayfair,wayfair.com,US,ca,https://www.wayfair.com/keyword.php?keyword={q}
+73,Etsy,etsy.com,US,ge,https://www.etsy.com/search?q={q}
+74,Macy's,macys.com,US,mo,https://www.macys.com/shop/featured/{slug}
+75,Kohl's,kohls.com,US,mo,https://www.kohls.com/search.jsp?search={q}
+76,Nordstrom,nordstrom.com,US,mo,https://www.nordstrom.com/sr?keyword={q}
+77,Sam's Club,samsclub.com,US,ge,https://www.samsclub.com/s/{q}
+78,Kroger,kroger.com,US,ge,https://www.kroger.com/search?query={q}
+79,Walgreens,walgreens.com,US,sa,https://www.walgreens.com/search/results.jsp?Ntt={q}
+80,CVS,cvs.com,US,sa,https://www.cvs.com/search?searchTerm={q}
+81,Sephora,sephora.com,US,sa,https://www.sephora.com/search?keyword={q}
+82,Ulta,ulta.com,US,sa,https://www.ulta.com/shop/search?search={q}
+83,Chewy,chewy.com,US,ca,https://www.chewy.com/s?query={q}
+84,Nike,nike.com,US,sp,https://www.nike.com/w?q={q}
+85,Adidas Portugal,adidas.pt,DE,sp,https://www.adidas.pt/search?q={q}
+86,Apple,apple.com,US,el,https://www.apple.com/pt/search/{q}
+87,Samsung,samsung.com,KR,el,https://www.samsung.com/pt/search/?searchvalue={q}
+88,Dell,dell.com,US,hw,https://www.dell.com/pt-pt/search/{q}
+89,Lenovo,lenovo.com,CN,hw,https://www.lenovo.com/pt/pt/search?text={q}
+90,Xiaomi,mi.com,CN,el,https://www.mi.com/pt/search/?keyword={q}
+91,Wish,wish.com,US,ge,https://www.wish.com/search/{q}
+92,Overstock,overstock.com,US,ca,https://www.overstock.com/search?keywords={q}
+93,Staples,staples.com,US,hw,https://www.staples.com/search?query={q}
+94,Steam,store.steampowered.com,US,li,https://store.steampowered.com/search/?term={q}
+95,Yahoo Shopping Japão,shopping.yahoo.co.jp,JP,ge,https://shopping.yahoo.co.jp/search?p={q}
+96,Naver Shopping,shopping.naver.com,KR,ge,https://search.shopping.naver.com/search/all?query={q}
+97,Gmarket,gmarket.co.kr,KR,ge,https://www.gmarket.co.kr/n/search?keyword={q}
+98,Myntra,myntra.com,IN,mo,https://www.myntra.com/{slug}
+99,Jumia Nigéria,jumia.com.ng,NG,ge,https://www.jumia.com.ng/catalog/?q={q}
+100,Takealot,takealot.com,ZA,ge,https://www.takealot.com/all?qsearch={q}
+101,JB Hi-Fi,jbhifi.com.au,AU,el,https://www.jbhifi.com.au/search?query={q}
+102,Kogan,kogan.com,AU,ge,https://www.kogan.com/au/shop/?q={q}
+103,Vinted Portugal,vinted.pt,LT,mo,https://www.vinted.pt/catalog?search_text={q}
+104,OLX Portugal,olx.pt,PT,ge,https://www.olx.pt/ads/q-{slug}/
+105,Wallapop,wallapop.com,ES,ge,https://es.wallapop.com/app/search?keywords={q}
+106,KuantoKusta,kuantokusta.pt,PT,ge,https://www.kuantokusta.pt/search?q={q}
+107,Mercari Japão,mercari.com,JP,ge,https://jp.mercari.com/search?keyword={q}
+108,Shopee Brasil,shopee.com.br,BR,ge,https://shopee.com.br/search?keyword={q}
+109,Americanas,americanas.com.br,BR,ge,https://www.americanas.com.br/busca/{slug}
+110,Magazine Luiza,magazineluiza.com.br,BR,el,https://www.magazineluiza.com.br/busca/{slug}/
+111,Falabella,falabella.com,CL,ge,https://www.falabella.com/falabella-cl/search?Ntt={q}
+112,Liverpool México,liverpool.com.mx,MX,ge,https://www.liverpool.com.mx/tienda?s={q}
+113,Qoo10,qoo10.sg,SG,ge,https://www.qoo10.sg/gmkt.inc/Search/Default.aspx?keyword={q}
+114,Tiki,tiki.vn,VN,ge,https://tiki.vn/search?q={q}
+115,Zalando Alemanha,zalando.de,DE,mo,https://www.zalando.de/herren/?q={q}
+116,Sharaf DG,sharafdg.com,AE,el,https://uae.sharafdg.com/?q={q}
+117,Jarir,jarir.com,SA,el,https://www.jarir.com/sa-en/catalogsearch/result/?q={q}
+118,Yodobashi,yodobashi.com,JP,el,https://www.yodobashi.com/?word={q}

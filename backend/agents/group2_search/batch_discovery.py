@@ -6,17 +6,32 @@ from urllib.parse import urlsplit
 # Termo de teste por categoria e língua do país da loja. Só palavras comuns e genéricas:
 # o objetivo é a loja devolver muitos produtos, para testar JSON-LD e pistas de CSS.
 TERMS: dict[str, dict[str, str]] = {
-    "hardware": {"pt": "ssd 1tb", "es": "ssd 1tb", "fr": "ssd 1to", "de": "ssd 1tb"},
-    "eletronica": {"pt": "televisão", "es": "televisor", "fr": "télévision", "de": "fernseher"},
-    "moto": {"pt": "capacete moto", "es": "casco moto", "fr": "casque moto", "de": "motorradhelm"},
-    "auto": {"pt": "pneus", "es": "neumáticos", "fr": "pneus", "de": "reifen"},
-    "casa": {"pt": "aspirador", "es": "aspirador", "fr": "aspirateur", "de": "staubsauger"},
-    "desporto": {"pt": "sapatilhas", "es": "zapatillas", "fr": "baskets", "de": "sneaker"},
-    "moda": {"pt": "sapatilhas", "es": "zapatillas", "fr": "baskets", "de": "sneaker"},
-    "saude": {"pt": "champô", "es": "champú", "fr": "shampoing", "de": "shampoo"},
-    "livros": {"pt": "lego", "es": "lego", "fr": "lego", "de": "lego"},
+    "hardware": {"pt": "ssd 1tb", "es": "ssd 1tb", "fr": "ssd 1to", "de": "ssd 1tb", "en": "ssd 1tb",
+                 "it": "ssd 1tb", "nl": "ssd 1tb"},
+    "eletronica": {"pt": "televisão", "es": "televisor", "fr": "télévision", "de": "fernseher",
+                   "en": "television", "it": "televisore", "nl": "televisie"},
+    "moto": {"pt": "capacete moto", "es": "casco moto", "fr": "casque moto", "de": "motorradhelm",
+             "en": "motorcycle helmet", "it": "casco moto", "nl": "motorhelm"},
+    "auto": {"pt": "pneus", "es": "neumáticos", "fr": "pneus", "de": "reifen", "en": "tires",
+             "it": "pneumatici", "nl": "banden"},
+    "casa": {"pt": "aspirador", "es": "aspirador", "fr": "aspirateur", "de": "staubsauger",
+             "en": "vacuum cleaner", "it": "aspirapolvere", "nl": "stofzuiger"},
+    "desporto": {"pt": "sapatilhas", "es": "zapatillas", "fr": "baskets", "de": "sneaker",
+                 "en": "running shoes", "it": "scarpe da corsa", "nl": "hardloopschoenen"},
+    "moda": {"pt": "sapatilhas", "es": "zapatillas", "fr": "baskets", "de": "sneaker",
+             "en": "sneakers", "it": "sneakers", "nl": "sneakers"},
+    "saude": {"pt": "champô", "es": "champú", "fr": "shampoing", "de": "shampoo", "en": "shampoo",
+              "it": "shampoo", "nl": "shampoo"},
+    "livros": {"pt": "lego", "es": "lego", "fr": "lego", "de": "lego", "en": "lego", "it": "lego", "nl": "lego"},
 }
-COUNTRY_LANG = {"PT": "pt", "ES": "es", "FR": "fr", "DE": "de"}
+# Língua do site por país. País fora da lista: português (comportamento antigo, mantido).
+COUNTRY_LANG = {
+    "PT": "pt", "BR": "pt", "ES": "es", "MX": "es", "AR": "es", "CL": "es", "CO": "es",
+    "FR": "fr", "DE": "de", "AT": "de", "CH": "de", "IT": "it", "NL": "nl", "BE": "nl",
+    "US": "en", "GB": "en", "UK": "en", "IE": "en", "CA": "en", "AU": "en", "NZ": "en", "IN": "en",
+    "SG": "en", "ZA": "en", "AE": "en", "JP": "en", "CN": "en", "KR": "en", "HK": "en", "TW": "en",
+    "SE": "en", "DK": "en", "NO": "en", "FI": "en", "PL": "en", "CZ": "en", "RO": "en", "GR": "en",
+}
 
 # Estados possíveis de uma loja depois de testada
 OK_JSONLD = "ok_jsonld"            # pronta: só search_url e base_url
@@ -96,3 +111,51 @@ def classify(*, opened: bool, blocked: bool, found_box: bool, has_template: bool
     if not has_template:
         return NO_TERM_IN_URL
     return OK_JSONLD if n_products > 0 else NEEDS_CSS
+
+# ---------- Catálogo compacto (catalog/lojas_extra.txt) ----------
+CATALOG_CATEGORIES = {
+    "hw": "Hardware e Informática", "el": "Eletrónica", "mt": "Motos e acessórios",
+    "au": "Carros e peças", "ca": "Casa e jardim", "sp": "Desporto e outdoor",
+    "mo": "Moda e calçado", "sa": "Saúde e beleza", "li": "Livros e brinquedos",
+}
+CANDIDATE_FIELDS = ["nome", "url_inicial", "pais", "categoria", "tipo", "risco_bloqueio", "confianca"]
+_DOMAIN = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$")
+
+
+def parse_catalog(text: str) -> tuple[list[dict], list[str]]:
+    """Lê 'nome|domínio|país|categoria' (uma por linha; '#' é comentário). Devolve (candidatas, erros).
+    Linhas inválidas vão para os erros em vez de serem ignoradas em silêncio."""
+    rows: list[dict] = []
+    errors: list[str] = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("|")]
+        if len(parts) != 4:
+            errors.append(f"linha {n}: esperava 4 campos separados por '|': {line!r}")
+            continue
+        name, domain, country, cat = parts
+        domain = domain.lower().removeprefix("https://").removeprefix("http://").removeprefix("www.").rstrip("/")
+        if not name or not _DOMAIN.match(domain):
+            errors.append(f"linha {n}: domínio inválido: {domain!r}")
+        elif not re.fullmatch(r"[A-Za-z]{2}", country):
+            errors.append(f"linha {n}: país inválido: {country!r}")
+        elif cat not in CATALOG_CATEGORIES:
+            errors.append(f"linha {n}: categoria desconhecida: {cat!r}")
+        else:
+            rows.append({
+                "nome": name, "url_inicial": f"https://{domain}/", "pais": country.upper(),
+                "categoria": CATALOG_CATEGORIES[cat], "tipo": "loja", "risco_bloqueio": "desconhecido",
+                "confianca": "nao_verificada",
+            })
+    return rows, errors
+
+
+def count_by_region(rows: list[dict]) -> dict[str, int]:
+    """Candidatas por região (PT / EU / US / WORLD)."""
+    from backend.services.regions import country_region
+    out = {"PT": 0, "EU": 0, "US": 0, "WORLD": 0}
+    for r in rows:
+        out[country_region(r.get("pais"))] += 1
+    return out
