@@ -195,3 +195,9 @@ def test_requisitos_tem_o_necessario_para_producao():
     r = read("requirements.txt").lower()
     for pkg in ("authlib", "streamlit", "httpx", "fastapi", "pyyaml"):
         assert pkg in r, pkg
+
+
+def test_streamlit_sem_vigilante_de_ficheiros_para_aguentar_varias_sessoes():
+    """O vigilante percorre todos os módulos a cada execução, no fio principal: com 10 sessões o carregamento passava de 6 s para 57 s."""
+    cfg = read(".streamlit/config.toml")
+    assert 'fileWatcherType = "none"' in cfg and "runOnSave = false" in cfg

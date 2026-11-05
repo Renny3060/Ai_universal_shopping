@@ -15,6 +15,8 @@ font = "sans serif"
 [server]
 enableXsrfProtection = true
 corsAllowedOrigins = ["http://universalshopping.localhost", "http://universalshopping.localhost:8502"]   # endereço próprio no browser (iniciar.bat)
+fileWatcherType = "none"       # o vigilante de ficheiros percorre TODOS os módulos a cada execução, no fio principal: com várias sessões bloqueava-as umas às outras
+runOnSave = false
 enableStaticServing = true      # serve frontend/static (letras próprias, sem Google Fonts)
 
 [browser]
