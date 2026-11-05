@@ -7,6 +7,7 @@ chegar ao browser.
 Identidade: azul-tinta e verde de poupança sobre cinzento frio; o PREÇO é a figura principal (algarismos grandes
 e tabulares). Bricolage Grotesque nos títulos e preços, Instrument Sans no texto."""
 import html
+from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -249,7 +250,7 @@ _CSS_BODY = """
 
 /* Barra de topo */
 .uas-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 2px 14px; }
-.uas-brand { font-family: var(--display); font-weight: 800; font-size: 1.25rem; color: var(--ink); letter-spacing: -0.02em; }
+.uas-brand { display: inline-flex; align-items: center; gap: .55rem; font-family: var(--display); font-weight: 800; font-size: 1.25rem; color: var(--ink); letter-spacing: -0.02em; }
 .uas-brand i { font-style: normal; color: var(--brand); }
 .uas-top small { color: var(--ink-2); font-size: 0.85rem; }
 
@@ -430,6 +431,19 @@ def values_html() -> str:
     return f'<div class="uas-values">{cells}</div>'
 
 
+def _read_mark() -> str:
+    """O logótipo de frontend/static/brand como <img> com data URI: o Streamlit retira <svg> em linha do HTML, mas aceita imagens."""
+    try:
+        import base64
+        svg = (Path(__file__).parent / "static" / "brand" / "logo-mark.svg").read_bytes()
+        return f'<img class="uas-logo" alt="" width="30" height="30" src="data:image/svg+xml;base64,{base64.b64encode(svg).decode()}">'
+    except OSError:
+        return ""
+
+
+LOGO_MARK = _read_mark()
+
+
 def top_html(n_stores: int) -> str:
-    return (f'<div class="uas-top"><div class="uas-brand">Universal<i>.</i>Shopping</div>'
+    return (f'<div class="uas-top"><div class="uas-brand">{LOGO_MARK}<span>Universal<i>.</i>Shopping</span></div>'
             f'<small>{int(n_stores)} lojas ligadas</small></div>')

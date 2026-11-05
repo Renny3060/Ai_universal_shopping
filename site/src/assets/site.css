@@ -22,7 +22,7 @@ a { color: var(--brand); text-underline-offset: 3px; }
 
 header.top, footer.bottom, main { width: min(100% - 32px, 1100px); margin-inline: auto; }
 header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
-.brand { font: 800 1.3rem var(--display); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: .55rem; font: 800 1.3rem var(--display); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
 .brand i { font-style: normal; color: var(--brand); }
 header.top nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.95rem; }
 header.top nav a { color: var(--ink-2); text-decoration: none; }

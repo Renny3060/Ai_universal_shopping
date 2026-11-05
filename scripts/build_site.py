@@ -114,6 +114,9 @@ def build(values: dict[str, str], draft: bool = False, src: Path = SRC, dist: Pa
         out.write_text(render((src / name).read_text(encoding="utf-8"), values, draft, today), encoding="utf-8")
         written.append(out)
     shutil.copy2(src / "assets" / "site.css", dist / "assets" / "site.css")
+    for logo in ("logo-mark.svg", "logo.svg", "logo-192.png", "universal-shopping.ico"):   # identidade visual (scripts/make_logo.py)
+        if (src / "assets" / logo).exists():
+            shutil.copy2(src / "assets" / logo, dist / "assets" / logo)
     if fonts.exists():
         for f in fonts.glob("*.woff2"):
             shutil.copy2(f, dist / "assets" / "fonts" / f.name)

@@ -56,7 +56,7 @@ from backend.services.store_overview import store_overview
 from backend.services.system_status import cache_stats, clear_search_cache, ollama_status
 from backend.utils.query_cleaning import clean_search_term
 
-st.set_page_config(page_title="Universal Shopping: o preço certo, com portes", page_icon="🛒", layout="wide",
+st.set_page_config(page_title="Universal Shopping: o preço certo, com portes", page_icon=str(Path(__file__).parent / "static" / "brand" / "logo-64.png"), layout="wide",
                    initial_sidebar_state="collapsed")
 
 @st.cache_resource
