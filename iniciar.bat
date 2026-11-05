@@ -1,28 +1,52 @@
 @echo off
 rem Arranca o Universal Shopping (interface + API) e abre o browser. Uso local.
-rem Interface: http://localhost:8502   API: http://localhost:8000/docs
-rem (porta 8502 em vez da 8501 habitual, para nao chocar com outras apps Streamlit)
+rem Endereco: http://universalshopping.localhost  (ou ...:8502 se a porta 80 estiver ocupada)
+rem Primeira vez: cria o ambiente e instala tudo sozinho. Para parar: parar.bat
 setlocal
+title Universal Shopping
 cd /d "%~dp0"
+set "NOME=universalshopping.localhost"
+set "PYTHONIOENCODING=utf-8"
+set "PYTHONPATH=%~dp0"
 
 if not exist "venv\Scripts\python.exe" (
-  echo Falta o ambiente virtual. Cria-o uma vez com:
-  echo   python -m venv venv
-  echo   venv\Scripts\pip install -r requirements.txt
-  echo   venv\Scripts\python -m playwright install chromium
-  pause
-  exit /b 1
+  echo Primeira execucao: a preparar o ambiente. Acontece uma so vez e demora alguns minutos...
+  where python >nul 2>nul
+  if errorlevel 1 (
+    echo Falta o Python 3.11 ou mais recente. Instala-o em https://www.python.org/downloads/ e volta a abrir este ficheiro.
+    pause
+    exit /b 1
+  )
+  python -m venv venv
+  if errorlevel 1 ( echo Nao consegui criar o ambiente virtual. & pause & exit /b 1 )
+  "venv\Scripts\python.exe" -m pip install -r requirements.txt
+  if errorlevel 1 ( echo Falhou a instalacao das dependencias. Verifica a ligacao a internet. & pause & exit /b 1 )
+  "venv\Scripts\python.exe" -m playwright install chromium
 )
 
-set PYTHONIOENCODING=utf-8
-set PYTHONPATH=%~dp0
+set "ESTADO=" & set "PORTA=" & set "API="
+for /f "tokens=1,2,3 delims=:" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\porta.ps1"') do (set "ESTADO=%%a" & set "PORTA=%%b" & set "API=%%c")
+if not defined PORTA ( echo Nao consegui verificar as portas. & pause & exit /b 1 )
 
-start "Universal Shopping - API" /min "venv\Scripts\python.exe" -m uvicorn backend.main:app --port 8000
-start "Universal Shopping - Interface" /min "venv\Scripts\python.exe" -m streamlit run frontend\app.py --server.port 8502 --server.address 127.0.0.1 --server.headless true
+if "%PORTA%"=="80" ( set "URL=http://%NOME%" ) else ( set "URL=http://%NOME%:%PORTA%" )
+
+if "%ESTADO%"=="ATIVO" (
+  echo O Universal Shopping ja esta a correr. A abrir %URL%
+  start "" "%URL%"
+  exit /b 0
+)
+
+if not "%API%"=="1" start "Universal Shopping - API" /min "venv\Scripts\python.exe" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+start "Universal Shopping - Interface" /min "venv\Scripts\python.exe" -m streamlit run frontend\app.py --server.port %PORTA% --server.address 127.0.0.1 --server.headless true
 
 echo A arrancar (pode demorar ate meio minuto)...
 rem Espera ate a interface responder (maximo 90 s) e so depois abre o browser.
-powershell -NoProfile -Command "$ok=$false; 1..45 | ForEach-Object { try { if ((Invoke-WebRequest 'http://localhost:8502/_stcore/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $ok=$true; break } } catch {}; Start-Sleep -Seconds 2 }; if ($ok) { Start-Process 'http://localhost:8502'; Write-Host 'Pronto: http://localhost:8502' } else { Write-Host 'A interface nao respondeu a tempo. Verifica as janelas minimizadas.' }"
-echo.
-echo Para parar tudo, executa parar.bat.
+powershell -NoProfile -Command "$ok=$false; 1..45 | ForEach-Object { try { if ((Invoke-WebRequest 'http://127.0.0.1:%PORTA%/_stcore/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $ok=$true; break } } catch {}; Start-Sleep -Seconds 2 }; if ($ok) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+  echo A interface nao respondeu a tempo. Verifica as janelas minimizadas na barra de tarefas.
+  pause
+  exit /b 1
+)
+echo Pronto: %URL%
+start "" "%URL%"
 endlocal

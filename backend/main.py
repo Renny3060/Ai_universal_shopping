@@ -73,7 +73,7 @@ def create_app() -> FastAPI:
     app.add_middleware(GuardMiddleware)
     # Defesa contra "DNS rebinding": um site malicioso faz o seu domínio apontar para 127.0.0.1 e lê a API local com o browser da vítima.
     # Só se aceitam pedidos cujo cabeçalho Host seja um destes nomes (em produção: o domínio do site).
-    hosts = ["localhost", "127.0.0.1", "[::1]", "testserver"]
+    hosts = ["localhost", "127.0.0.1", "[::1]", "testserver", "universalshopping.localhost"]
     if settings.site_base_url:
         from urllib.parse import urlparse
         host = urlparse(settings.site_base_url).hostname

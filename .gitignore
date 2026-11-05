@@ -36,3 +36,4 @@ secrets.toml
 site/dist/
 data/backups/
 *.pem
+*.lnk

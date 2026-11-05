@@ -484,3 +484,10 @@ Sem chave estas lojas não aparecem. Com chave, trazem portes, estado do artigo 
 O projeto inclui o necessário para correr como site público multiutilizador: contas (Google OIDC), dados isolados por utilizador, limites de abuso, cumprimento do robots.txt, RGPD (exportar/apagar dados), páginas legais (modelos), Docker + Caddy (HTTPS), cópias de segurança e CI.
 Guia completo, riscos legais e o que falta validar: **[DEPLOY.md](DEPLOY.md)**. Resumo: `cp .env.production.example .env.production`, `cp .streamlit/secrets.toml.example secrets.toml`, `docker compose --env-file .env.production up -d --build`.
 Testes: `pytest -m "not slow"` (rápidos) e `pytest` (inclui a app inteira em cada modo).
+
+## Arranque local, logótipo e endereço próprio
+
+- **`iniciar.bat`** (ou o atalho *Universal Shopping* com o logótipo, criado por `criar_atalho.bat`): prepara tudo na primeira vez (ambiente Python, dependências e Chromium), arranca a interface e a API e abre o browser em **http://universalshopping.localhost** (o browser resolve `*.localhost` sozinho, sem editar nada). Se a porta 80 estiver ocupada usa `:8502`. Se já estiver a correr, só abre o endereço.
+- **`parar.bat`** para tudo (só os processos deste projeto).
+- **Logótipo**: `python -m scripts.make_logo` gera o SVG, os PNG e o `.ico` (em `frontend/static/brand/` e `site/src/assets/`); é o único sítio onde o desenho está definido.
+- Na internet o endereço é o teu domínio (`DOMAIN` em `.env.production`, ver `DEPLOY.md`).
