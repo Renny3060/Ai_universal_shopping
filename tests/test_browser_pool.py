@@ -33,6 +33,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+@pytest.fixture(autouse=True)
+def _allow_loopback(monkeypatch):
+    """O browser recusa a rede interna (SSRF); estes testes usam um servidor local de propósito."""
+    monkeypatch.setattr(browser, "host_is_public", lambda host: host in ("127.0.0.1", "localhost"))
+
+
 @pytest.fixture(scope="module")
 def server():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)

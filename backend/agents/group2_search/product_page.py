@@ -139,13 +139,15 @@ def fetch_product_page(url: str, country: str = "PT", prefer_browser: bool = Fal
                        http: Optional[Callable] = None, browser: Optional[Callable] = None) -> str:
     """HTML da página do produto: HTTP primeiro (rápido), browser se for recusado."""
     from backend.agents.group2_search.browser import fetch_html
-    from backend.agents.group2_search.http_fetch import fetch_http
+    from backend.agents.group2_search.http_fetch import BlockedHostError, fetch_http
     from backend.services import robots
     robots.guard(url)
     http, browser = http or fetch_http, browser or fetch_html
     if not prefer_browser:
         try:
             return http(url, country)
+        except BlockedHostError:
+            raise                                            # SSRF: nunca se tenta o mesmo endereço no browser
         except Exception:                                    # noqa: BLE001 - qualquer falha cai no browser
             pass
     return browser(url)

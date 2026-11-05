@@ -5,7 +5,7 @@ from loguru import logger
 
 from backend.agents.group2_search.block_detector import detect_block
 from backend.agents.group2_search.browser import fetch_html
-from backend.agents.group2_search.http_fetch import fetch_http
+from backend.agents.group2_search.http_fetch import BlockedHostError, fetch_http
 from backend.schemas.product import ProductResult
 from backend.services import fetch_mode, robots
 from backend.services.cache import get_cached, make_key, set_cached
@@ -45,6 +45,8 @@ class BaseScraper:
             html = (fetch_http(url, self.country, headers=self.http_headers) if self.http_headers
                     else fetch_http(url, self.country))
             items = self.parse(html)
+        except BlockedHostError:
+            raise                                    # destino interno (SSRF): não se tenta o browser
         except Exception as e:                       # bloqueio, JS obrigatório, rede: tudo cai no browser
             logger.debug(f"{self.store}: HTTP não serviu ({type(e).__name__}: {e})")
             items = []

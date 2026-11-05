@@ -95,7 +95,7 @@ def _startup() -> bool:
     return True
 
 
-_problems = settings.production_problems()
+_problems = settings.production_problems() + settings.auth_secret_problems()
 if _problems:                                  # configuração insegura em produção: recusa arrancar em vez de expor dados
     st.error(t("Configuração de produção incompleta. O site não arranca até estar corrigida:"))
     for _p in _problems:

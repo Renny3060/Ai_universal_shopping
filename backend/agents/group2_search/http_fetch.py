@@ -12,10 +12,14 @@ import httpx
 
 from backend.agents.group2_search.anti_block import browser_headers
 from backend.agents.group2_search.block_detector import detect_block
-from backend.services.site_security import is_public_ip
+from backend.services.site_security import host_is_public
 
 MIN_BYTES = 1500          # abaixo disto é uma página de erro/bloqueio, não uma listagem
 DEFAULT_TIMEOUT = 8.0
+
+
+class BlockedAddress(httpx.RequestError):
+    """O pedido ia para um endereço interno/privado (SSRF)."""
 
 
 class HttpFetchError(Exception):
@@ -26,23 +30,18 @@ class HttpFetchError(Exception):
         self.status = status
 
 
+class BlockedHostError(HttpFetchError):
+    """Destino interno/privado: o chamador tem de desistir, nunca passar ao browser."""
+
+
 _client: Optional[httpx.Client] = None
 
 
 def _guard_public_host(request: httpx.Request) -> None:
     """Corre em CADA pedido, incluindo redirecionamentos: recusa endereços internos/privados (SSRF).
     Sem isto, um site podia redirecionar o servidor para http://127.0.0.1/... ou para a rede local."""
-    host = request.url.host
-    try:
-        ipaddress.ip_address(host)
-        ips = [host]
-    except ValueError:
-        try:
-            ips = sorted({i[4][0] for i in socket.getaddrinfo(host, request.url.port or 443, proto=socket.IPPROTO_TCP)})
-        except OSError as e:
-            raise httpx.ConnectError(f"DNS falhou para {host}") from e
-    if not ips or not all(is_public_ip(ip) for ip in ips):
-        raise httpx.RequestError(f"endereço interno bloqueado: {host}")
+    if not host_is_public(request.url.host):
+        raise BlockedAddress(f"endereço interno bloqueado: {request.url.host}")
 
 
 def _get_client() -> httpx.Client:
@@ -63,6 +62,8 @@ def fetch_http(url: str, country: str = "PT", timeout: float = DEFAULT_TIMEOUT,
     headers: cabeçalhos a juntar/substituir (ex.: Accept: application/json para APIs de plataformas)."""
     try:
         resp = _get_client().get(url, headers={**browser_headers(country), **(headers or {})}, timeout=timeout)
+    except BlockedAddress as e:
+        raise BlockedHostError(str(e)) from e                 # NÃO é "o pedido simples não serviu": o chamador não pode tentar o browser
     except httpx.HTTPError as e:
         raise HttpFetchError(f"{type(e).__name__}: {e}") from e
     if resp.status_code >= 400:

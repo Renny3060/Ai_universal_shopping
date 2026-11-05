@@ -109,3 +109,11 @@ Não verificado:
 
 Ver o relatório final na conversa; correções aplicadas: validação do certificado no STARTTLS, rejeição de injeção de cabeçalhos de email, `/app/_stcore/metrics` bloqueado no Caddy, defesa contra DNS rebinding na API, ReDoS no parser de pedidos, páginas/APIs de lojas com JSON hostil.
 Pendente por natureza: o uvicorn confia em `X-Forwarded-For` de 127.0.0.1 por defeito (arranca a API com `--no-proxy-headers` se a expuseres); a imagem Docker deve ser analisada (`docker scout`/`trivy`) quando a construíres.
+
+### Correções da 2.ª auditoria (revisão independente do código)
+
+- **SSRF pelo browser (alta):** o Chromium recusa agora qualquer pedido (e redirecionamento) para endereços internos/privados, valida a página final, bloqueia service workers; e um bloqueio de SSRF no HTTP simples já não "cai" no browser. Testado com Chromium real.
+- **`cookie_secret` (alta):** em produção com login a app recusa arrancar se o `secrets.toml` não existir, tiver o `cookie_secret` de exemplo/curto (<32 caracteres), credenciais por preencher ou `redirect_uri` sem https.
+- **Redirecionamentos (média):** cada salto valida-se (https, endereço público) ANTES de ser pedido; IPv6 com IPv4 embutido (NAT64, 6to4, Teredo) é tratado como o IPv4.
+- **`PATCH /profile` (média):** só aceita campos do perfil; `owner` e outros são recusados (422).
+- **Ainda recomendado, não feito:** bloquear à saída (firewall do anfitrião) as redes privadas e o endereço de metadados da cloud para os contentores; pôr o scraping num serviço separado sem base de dados nem `secrets.toml`; limites de pedidos nas ações caras da interface (atualizar preços, confirmar stock, verificar), orçamento de APIs pagas por conta, purga periódica do histórico no contentor de alertas, `secrets.toml` montado só no contentor `app`.

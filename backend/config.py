@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     # ---------- Modo de funcionamento ----------
     environment: str = "local"       # "local" (um utilizador, sem login) ou "production" (site público)
     auth_required: bool = False      # True: exige login (OIDC via st.login); cada utilizador só vê os seus dados
+    secrets_file: str = ""            # vazio = .streamlit/secrets.toml (credenciais do login; ver DEPLOY.md)
     disabled_stores: str = ""        # lojas a retirar de TODAS as pesquisas (pedido de remoção, litígio): chaves separadas por vírgulas
     allowed_emails: str = ""         # lista separada por vírgulas; vazio = qualquer conta verificada (beta fechado: preencher)
     operator_name: str = ""          # entidade responsável pelo site (páginas legais)
@@ -103,6 +104,29 @@ class Settings(BaseSettings):
             problems.append("RESPECT_ROBOTS=true é obrigatório em produção (ler páginas que o robots.txt das lojas proíbe é o maior risco legal do site).")
         if not self.scraper_user_agent:
             problems.append("SCRAPER_USER_AGENT é obrigatório em produção: o site tem de se identificar às lojas (ex.: \"MeuSite/1.0 (+https://exemplo.pt/contacto)\").")
+        return problems
+
+    def auth_secret_problems(self) -> list[str]:
+        """Em produção com login: o segredo que assina o cookie de sessão tem de ser teu, aleatório e longo. O do exemplo é público
+        (está no repositório): quem o conhecer forja a sessão de qualquer email e ignora a lista de convidados."""
+        if not (self.is_production and self.auth_required):
+            return []
+        import tomllib
+        path = Path(self.secrets_file) if self.secrets_file else BASE_DIR / ".streamlit" / "secrets.toml"
+        try:
+            auth = tomllib.loads(path.read_text(encoding="utf-8")).get("auth", {})
+        except (OSError, ValueError):
+            return [f"{path.name} em falta ou inválido: o login não funciona (ver DEPLOY.md, secção 4)."]
+        problems: list[str] = []
+        cookie = str(auth.get("cookie_secret", ""))
+        if len(cookie) < 32 or "SUBSTITUI" in cookie.upper():
+            problems.append("cookie_secret em falta, de exemplo ou curto: gera um com 32+ caracteres aleatórios "
+                            "(python -c \"import secrets;print(secrets.token_urlsafe(48))\").")
+        creds = " ".join(str(auth.get(k, "")) for k in ("client_id", "client_secret", "redirect_uri"))
+        if not auth.get("client_id") or not auth.get("client_secret") or "SUBSTITUI" in creds.upper():
+            problems.append("client_id/client_secret do login por preencher no secrets.toml.")
+        if not str(auth.get("redirect_uri", "")).startswith("https://"):
+            problems.append("redirect_uri tem de ser https:// em produção.")
         return problems
 
     def production_warnings(self) -> list[str]:

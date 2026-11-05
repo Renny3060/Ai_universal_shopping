@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,6 +20,14 @@ from backend.services.favorites import add_favorite
 pytestmark = pytest.mark.slow
 
 ROOT = Path(__file__).resolve().parent.parent
+GOOD_SECRETS = Path(tempfile.mkdtemp()) / "secrets.toml"             # segredos de teste válidos (a app recusa os de exemplo)
+GOOD_SECRETS.write_text(
+    "[auth]\n"
+    'redirect_uri = "https://exemplo.pt/app/oauth2callback"\n'
+    'cookie_secret = "' + "k" * 48 + '"\n'
+    'client_id = "abc"\n'
+    'client_secret = "def"\n',
+    encoding="utf-8")
 RUNNER = ROOT / "tests" / "_app_runner.py"
 ANA, BRUNO = "ana@exemplo.pt", "bruno@exemplo.pt"
 
@@ -26,7 +35,7 @@ ANA, BRUNO = "ana@exemplo.pt", "bruno@exemplo.pt"
 def run_app(db_path: Path, **env) -> dict:
     full = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT),
             "AUTH_REQUIRED": "false", "ENVIRONMENT": "local", "API_KEY": "", "OPERATOR_NAME": "", "CONTACT_EMAIL": "",
-            "SITE_BASE_URL": "", "ALLOWED_EMAILS": "", "TEST_USER_EMAIL": "", "TEST_USER_VERIFIED": "1"}
+            "SITE_BASE_URL": "", "ALLOWED_EMAILS": "", "SECRETS_FILE": str(GOOD_SECRETS), "TEST_USER_EMAIL": "", "TEST_USER_VERIFIED": "1"}
     full.update({k.upper(): str(v) for k, v in env.items()})
     p = subprocess.run([sys.executable, str(RUNNER)], capture_output=True, text=True, encoding="utf-8", env=full, timeout=170, cwd=str(ROOT))
     lines = [ln for ln in p.stdout.splitlines() if ln.startswith("RESULT:")]

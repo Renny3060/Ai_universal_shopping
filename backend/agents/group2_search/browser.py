@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 
 from backend.agents.group2_search.anti_block import random_user_agent
 from backend.config import DATA_DIR
+from backend.services.site_security import host_is_public
 
 DEBUG_DIR = DATA_DIR / "debug"
 DEBUG_DIR.mkdir(exist_ok=True)
@@ -108,10 +109,21 @@ def _polite_gap(url: str) -> None:
 
 
 def _route(route) -> None:
-    if route.request.resource_type in BLOCKED_RESOURCES:
+    """Recusa recursos pesados e QUALQUER pedido para um endereço interno/privado (SSRF). O Chromium corre dentro do mesmo
+    contentor que os dados: uma página (ou um redirecionamento) não pode fazê-lo falar com a rede interna."""
+    req = route.request
+    if req.resource_type in BLOCKED_RESOURCES:
         route.abort()
-    else:
-        route.continue_()
+        return
+    parts = urlsplit(req.url)
+    if parts.scheme in ("http", "https") and not host_is_public(parts.hostname or ""):
+        route.abort("blockedbyclient")
+        return
+    route.continue_()
+
+
+class BlockedPage(Exception):
+    """A página (ou um redirecionamento dela) aponta para um endereço interno/privado."""
 
 
 def _scroll_until_stable(page) -> None:
@@ -132,11 +144,15 @@ def _fetch_once(url: str, wait_selector: Optional[str], timeout_ms: int, headles
         locale="pt-PT",
         timezone_id="Europe/Lisbon",
         viewport={"width": 1366, "height": 850},
+        service_workers="block",                      # um service worker contornaria o filtro de pedidos
     )
     try:
         ctx.route("**/*", _route)
         page = ctx.new_page()
         page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+        final_host = urlsplit(page.url).hostname or ""
+        if page.url.startswith(("http://", "https://")) and not host_is_public(final_host):
+            raise BlockedPage(f"endereço interno bloqueado: {final_host}")
         if wait_selector:
             try:
                 page.wait_for_function(_WAIT_FOR_VALUE, arg=wait_selector, timeout=15000)

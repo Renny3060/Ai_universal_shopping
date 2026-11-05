@@ -13,6 +13,7 @@ As funções de rede estão separadas (_resolve, _tls_expiry_days, _redirect_cha
 import ipaddress
 import socket
 import ssl
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
@@ -80,7 +81,46 @@ def is_public_ip(ip: str) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
+    if isinstance(addr, ipaddress.IPv6Address):
+        # Formas IPv6 que trazem um IPv4 dentro (mapeado, 6to4, Teredo, NAT64 64:ff9b::/96): o que conta é o IPv4 embutido,
+        # senão 64:ff9b::7f00:1 (= 127.0.0.1) passava por "global".
+        embedded = [addr.ipv4_mapped, addr.sixtofour]
+        if addr.teredo:
+            embedded += [addr.teredo[1]]
+        if addr in ipaddress.ip_network("64:ff9b::/96"):
+            embedded.append(ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF))
+        if any(v4 is not None and not is_public_ip(str(v4)) for v4 in embedded):
+            return False
     return addr.is_global and not addr.is_multicast
+
+
+_HOST_TTL_S = 60.0
+_host_cache: dict[str, tuple[float, bool]] = {}
+
+
+def host_is_public(host: str) -> bool:
+    """True só se o nome (ou IP) resolve APENAS para endereços públicos. Usado pelo httpx, pelo browser e pelas verificações de
+    redirecionamento: é a defesa contra SSRF. Resultado em cache 60 s (um browser pede dezenas de recursos por página)."""
+    host = (host or "").strip().strip("[]").lower()
+    if not host:
+        return False
+    now = time.monotonic()
+    hit = _host_cache.get(host)
+    if hit and now - hit[0] < _HOST_TTL_S:
+        return hit[1]
+    try:
+        ipaddress.ip_address(host)
+        ips = [host]
+    except ValueError:
+        try:
+            ips = _resolve(host)
+        except OSError:
+            ips = []
+    ok = bool(ips) and all(is_public_ip(ip) for ip in ips)
+    if len(_host_cache) > 4096:
+        _host_cache.clear()
+    _host_cache[host] = (now, ok)
+    return ok
 
 
 # ---------- rede (substituídas nos testes) ----------
@@ -104,7 +144,11 @@ def _redirect_chain(url: str) -> list[str]:
     chain = [url]
     with httpx.Client(follow_redirects=False, timeout=NET_TIMEOUT,
                       headers={"User-Agent": "Mozilla/5.0 (compatible; shopping-check)"}) as client:
-        for _ in range(MAX_REDIRECTS):
+        for hop_no in range(MAX_REDIRECTS):
+            if hop_no:                                  # o 1.º URL já foi validado; cada salto novo valida-se ANTES de ser pedido
+                parts = urlsplit(chain[-1])
+                if parts.scheme != "https" or not host_is_public(parts.hostname or ""):
+                    return chain                        # o ciclo de validação abaixo recusa este salto; nunca chega a ser pedido
             resp = client.get(chain[-1])
             loc = resp.headers.get("location")
             if resp.status_code not in (301, 302, 303, 307, 308) or not loc:
@@ -181,6 +225,9 @@ def check_site(url: str, store_cfg: Optional[dict] = None, live: bool = True) ->
             result._block("Redireciona para uma ligação sem HTTPS.")
             break
         hop_host = (parts.hostname or "").lower()
+        if not host_is_public(hop_host):
+            result._block("Redireciona para um endereço interno/privado.")
+            break
         if not _host_matches(hop_host, allowed):
             result._block(f"Redireciona para outro domínio ({hop_host}).")
             break
