@@ -84,7 +84,7 @@ def test_comparador_mais_barata_diferente_do_melhor_valor():
     c = compare(ITEMS)
     assert c.rows[c.cheapest]["Loja"] == "aliexpress"
     assert c.rows[c.best_score]["Loja"] == "pcdiga"
-    assert "Mais barata" in c.verdict and "50.00 €" in c.verdict
+    assert "Mais barata" in c.verdict and "50,00 €" in c.verdict
     assert any("portes desconhecidos" in n for n in c.notes)
     assert any("Estados diferentes" in n for n in c.notes)
 

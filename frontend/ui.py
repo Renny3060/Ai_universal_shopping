@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit
 
+from backend.i18n import NO_DECIMALS, currency, money, t, t_dyn
+
 # As letras são servidas pelo próprio servidor (frontend/static/fonts, licença OFL). Carregá-las do Google Fonts enviaria o IP de
 # cada visitante ao Google sem consentimento, o que na UE é um problema de RGPD (há decisões judiciais sobre isto).
 FONT_FACES = """
@@ -21,7 +23,8 @@ FONT_FACES = """
 """
 DEFAULT_FONT_BASE = "/app/static/fonts"            # onde o Streamlit serve frontend/static (sem server.baseUrlPath)
 
-CONDITION_LABEL = {"Novo": "Novo", "Recondicionado": "Recondicionado", "Usado": "Usado em segunda mão"}
+def condition_label(cond: str) -> str:
+    return {"Novo": t("Novo"), "Recondicionado": t("Recondicionado"), "Usado": t("Usado em segunda mão")}.get(cond, cond)
 
 
 def esc(value) -> str:
@@ -42,13 +45,8 @@ def safe_href(url: Optional[str]) -> Optional[str]:
 
 
 def fmt_eur(value) -> str:
-    """1234.5 -> '1 234,50 €' (espaço fino entre milhares, vírgula decimal)."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "—"
-    whole, dec = f"{abs(v):,.2f}".split(".")
-    return f"{'-' if v < 0 else ''}{whole.replace(',', ' ')},{dec} €"
+    """Valor em EUR mostrado na moeda e no formato da sessão: 1234.5 -> '1 234,50 €' (pt), '€1,234.50' (en), '1.234,50 €' (es)."""
+    return money(value)
 
 
 def store_label(store: str) -> str:
@@ -83,45 +81,45 @@ def card_html(row: dict, flags: Optional[list[str]] = None) -> str:
     shipping = row.get("Portes (€)")
 
     media = (f'<img src="{esc(image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if image else "")
-    flag_html = "".join(f'<span class="uas-flag {"best" if f == "Mais barato" else "value"}">{esc(f)}</span>' for f in (flags or []))
+    flag_html = "".join(f'<span class="uas-flag {"best" if f == "Mais barato" else "value"}">{esc(t(f))}</span>' for f in (flags or []))
 
     if row.get("Digital"):
-        ship = '<span class="uas-ship good">Sem portes</span>'
+        ship = f'<span class="uas-ship good">{esc(t("Sem portes"))}</span>'
     elif shipping is None:
-        ship = '<span class="uas-ship warn">Portes por confirmar</span>'
+        ship = f'<span class="uas-ship warn">{esc(t("Portes por confirmar"))}</span>'
     elif shipping == 0:
-        ship = '<span class="uas-ship good">Portes grátis</span>'
+        ship = f'<span class="uas-ship good">{esc(t("Portes grátis"))}</span>'
     else:
-        ship = f'<span class="uas-ship">+ {esc(fmt_eur(shipping))} de portes</span>'
+        ship = f'<span class="uas-ship">{esc(t("+ {valor} de portes", valor=fmt_eur(shipping)))}</span>'
 
     pills = []
     cond = row.get("Estado")
     if cond and cond != "Novo":
-        pills.append(_pill(CONDITION_LABEL.get(cond, cond), "amber"))
+        pills.append(_pill(condition_label(cond), "amber"))
     if row.get("Digital"):
-        pills.append(_pill("Entrega digital imediata", "good"))
+        pills.append(_pill(t("Entrega digital imediata"), "good"))
     elif row.get("Entrega (dias)"):
-        label = "Entrega típica até" if row.get("Entrega estimada") else "Entrega até"
-        pills.append(_pill(f"{label} {int(row['Entrega (dias)'])} dias"))
+        days = int(row["Entrega (dias)"])
+        pills.append(_pill(t("Entrega típica até {n} dias", n=days) if row.get("Entrega estimada") else t("Entrega até {n} dias", n=days)))
     if row.get("Garantia (meses)") and not row.get("Digital"):
-        label = "Garantia legal" if row.get("Garantia estimada") else "Garantia"
-        pills.append(_pill(f"{label} de {int(row['Garantia (meses)'])} meses"))
+        months = int(row["Garantia (meses)"])
+        pills.append(_pill(t("Garantia legal de {n} meses", n=months) if row.get("Garantia estimada") else t("Garantia de {n} meses", n=months)))
     risk = row.get("Risco vendedor")
     if risk == "Alto":
-        pills.append(_pill("Vendedor de risco alto", "rose"))
+        pills.append(_pill(t("Vendedor de risco alto"), "rose"))
     elif risk == "Médio":
-        pills.append(_pill("Vendedor de risco médio", "amber"))
+        pills.append(_pill(t("Vendedor de risco médio"), "amber"))
     if row.get("Histórico"):
         pills.insert(0, _pill(row["Histórico"], "good" if row.get("Histórico tom") == "good" else "rose"))
     if row.get("Pouco relevante"):
-        pills.insert(0, _pill("Pode não ser o que pediste", "amber"))
-    pills.append(_pill("Link seguro", "good") if row.get("Seguro") == "🔒" else _pill("Verifica o link antes de comprar", "rose"))
+        pills.insert(0, _pill(t("Pode não ser o que pediste"), "amber"))
+    pills.append(_pill(t("Link seguro"), "good") if row.get("Seguro") == "🔒" else _pill(t("Verifica o link antes de comprar"), "rose"))
     seller = row.get("Vendedor")
-    seller_html = f'<div class="uas-seller">Vendido por {esc(seller)}</div>' if seller else ""
+    seller_html = f'<div class="uas-seller">{esc(t("Vendido por {nome}", nome=seller))}</div>' if seller else ""
 
-    cta = (f'<a class="uas-cta" href="{esc(href)}" target="_blank" rel="noopener noreferrer nofollow sponsored">Ver na loja</a>'
-           if href else '<span class="uas-cta off">Link indisponível</span>')
-    breakdown = f'<div class="uas-break">Preço {esc(fmt_eur(price))}</div>' if price is not None and total is not None and shipping != 0 else ""
+    cta = (f'<a class="uas-cta" href="{esc(href)}" target="_blank" rel="noopener noreferrer nofollow sponsored">{esc(t("Ver na loja"))}</a>'
+           if href else f'<span class="uas-cta off">{esc(t("Link indisponível"))}</span>')
+    breakdown = f'<div class="uas-break">{esc(t("Preço {valor}", valor=fmt_eur(price)))}</div>' if price is not None and total is not None and shipping != 0 else ""
     return (
         '<article class="uas-card">'
         f'<div class="uas-media"><span class="uas-ph">{esc(store[:1])}</span>{media}<div class="uas-flags">{flag_html}</div></div>'
@@ -149,21 +147,30 @@ def sparkline_svg(values: list, width: int = 160, height: int = 36) -> str:
     coords = [(pad + i * step, pad + (hi - v) / span * (height - 2 * pad)) for i, v in enumerate(pts)]
     path = " ".join(f"{x:.1f},{y:.1f}" for x, y in coords)
     x, y = coords[-1]
-    label = f"Evolução do preço: de {fmt_eur(pts[0])} para {fmt_eur(pts[-1])}, mínimo {fmt_eur(lo)}, máximo {fmt_eur(hi)}"
+    label = t("Evolução do preço: de {a} para {b}, mínimo {lo}, máximo {hi}", a=fmt_eur(pts[0]), b=fmt_eur(pts[-1]), lo=fmt_eur(lo), hi=fmt_eur(hi))
     return (f'<svg class="uas-spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{esc(label)}">'
             f'<polyline points="{path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="currentColor"/></svg>')
 
 
-def trend_text(values: list) -> Optional[str]:
-    """'12% mais barato desde o 1.º registo' / '5% mais caro...'; None se não há pelo menos 2 registos ou a variação é < 1%."""
+def trend_pct(values: list) -> Optional[float]:
+    """Variação (%) desde o 1.º registo; None se não há pelo menos 2 registos."""
     pts = [float(v) for v in (values or []) if isinstance(v, (int, float)) and v > 0]
     if len(pts) < 2 or pts[0] <= 0:
         return None
-    pct = (pts[-1] - pts[0]) / pts[0] * 100
+    return (pts[-1] - pts[0]) / pts[0] * 100
+
+
+def trend_text(values: list) -> Optional[str]:
+    """'12% mais barato desde o 1.º registo' / '5% mais caro...'; None se não há pelo menos 2 registos."""
+    pct = trend_pct(values)
+    if pct is None:
+        return None
     if abs(pct) < 1:
-        return "Preço estável desde o 1.º registo"
-    return f"{abs(pct):.0f}% mais {'barato' if pct < 0 else 'caro'} desde o 1.º registo"
+        return t("Preço estável desde o 1.º registo")
+    if pct < 0:
+        return t("{pct}% mais barato desde o 1.º registo", pct=f"{abs(pct):.0f}")
+    return t("{pct}% mais caro desde o 1.º registo", pct=f"{abs(pct):.0f}")
 
 
 def fav_card_html(fav: dict, history: Optional[list] = None) -> str:
@@ -174,18 +181,19 @@ def fav_card_html(fav: dict, history: Optional[list] = None) -> str:
     media = f'<img src="{esc(image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if image else ""
     pills = []
     if fav.get("below_target"):
-        pills.append(_pill("No teu preço-alvo", "good"))
+        pills.append(_pill(t("No teu preço-alvo"), "good"))
     elif target and last:
-        pills.append(_pill(f"Faltam {fmt_eur(last - target)} para o alvo ({fmt_eur(target)})"))
+        pills.append(_pill(t("Faltam {falta} para o alvo ({alvo})", falta=fmt_eur(last - target), alvo=fmt_eur(target))))
     elif not target:
-        pills.append(_pill("Sem preço-alvo"))
+        pills.append(_pill(t("Sem preço-alvo")))
     trend = trend_text(history or [])
     if trend:
-        pills.append(_pill(trend, "good" if "barato" in trend else ("rose" if "caro" in trend else "")))
+        pct = trend_pct(history or [])
+        pills.append(_pill(trend, "" if pct is None or abs(pct) < 1 else ("good" if pct < 0 else "rose")))
     note = f'<div class="uas-seller">{esc(fav.get("note"))}</div>' if fav.get("note") else ""
-    cta = (f'<a class="uas-cta" href="{esc(href)}" target="_blank" rel="noopener noreferrer nofollow sponsored">Ver na loja</a>'
-           if href else '<span class="uas-cta off">Link indisponível</span>')
-    price = f'<span class="uas-total">{esc(fmt_eur(last))}</span>' if last else '<span class="uas-ship warn">Sem preço registado</span>'
+    cta = (f'<a class="uas-cta" href="{esc(href)}" target="_blank" rel="noopener noreferrer nofollow sponsored">{esc(t("Ver na loja"))}</a>'
+           if href else f'<span class="uas-cta off">{esc(t("Link indisponível"))}</span>')
+    price = f'<span class="uas-total">{esc(fmt_eur(last))}</span>' if last else f'<span class="uas-ship warn">{esc(t("Sem preço registado"))}</span>'
     spark = f'<div class="uas-sparkwrap">{sparkline_svg(history or [])}</div>' if len(history or []) >= 2 else ""
     return (
         '<article class="uas-card">'
@@ -201,9 +209,9 @@ def fav_card_html(fav: dict, history: Optional[list] = None) -> str:
 
 
 def fav_summary_html(n: int, total: float, n_target: int) -> str:
-    target = f'<span><b>{int(n_target)}</b> no preço-alvo</span>' if n_target else ""
-    return (f'<div class="uas-summary"><span><b>{int(n)}</b> {"artigo" if n == 1 else "artigos"}</span>'
-            f'<span>total <b>{esc(fmt_eur(total))}</b></span>{target}</div>')
+    target = f'<span><b>{int(n_target)}</b> {esc(t("no preço-alvo"))}</span>' if n_target else ""
+    return (f'<div class="uas-summary"><span><b>{int(n)}</b> {esc(t("artigo") if n == 1 else t("artigos"))}</span>'
+            f'<span>{esc(t("total"))} <b>{esc(fmt_eur(total))}</b></span>{target}</div>')
 
 
 def status_line_html(label: str, ok: Optional[bool], detail: str = "") -> str:
@@ -215,16 +223,15 @@ def status_line_html(label: str, ok: Optional[bool], detail: str = "") -> str:
 def hero_html(n_stores: int, n_countries: int) -> str:
     return (
         '<div class="uas-hero-copy">'
-        '<h1>Compra ao preço certo, com portes e garantia já contados.</h1>'
-        f'<p>Pesquisamos {int(n_stores)} lojas de {int(n_countries)} países ao mesmo tempo e mostramos o total real: '
-        'preço, portes, impostos e prazo de entrega.</p></div>'
+        f'<h1>{esc(t("Compra ao preço certo, com portes e garantia já contados."))}</h1>'
+        f'<p>{esc(t("Pesquisamos {lojas} lojas de {paises} países ao mesmo tempo e mostramos o total real: preço, portes, impostos e prazo de entrega.", lojas=int(n_stores), paises=int(n_countries)))}</p></div>'
     )
 
 
 def summary_html(n_items: int, n_stores: int, cheapest: Optional[float]) -> str:
-    from_price = f' <span>desde <b>{esc(fmt_eur(cheapest))}</b></span>' if cheapest is not None else ""
-    return (f'<div class="uas-summary"><span><b>{int(n_items)}</b> artigos</span>'
-            f'<span>em <b>{int(n_stores)}</b> lojas</span>{from_price}</div>')
+    from_price = f' <span>{esc(t("desde"))} <b>{esc(fmt_eur(cheapest))}</b></span>' if cheapest is not None else ""
+    return (f'<div class="uas-summary"><span><b>{int(n_items)}</b> {esc(t("artigos"))}</span>'
+            f'<span>{esc(t("em"))} <b>{int(n_stores)}</b> {esc(t("lojas"))}</span>{from_price}</div>')
 
 
 _CSS_BODY = """
@@ -394,8 +401,8 @@ def sites_grid_html(items: list[dict]) -> str:
     cells = []
     for it in items:
         href = safe_href(it.get("href"))
-        status = ('<span class="uas-pill good">Resultados aqui</span>' if it.get("status") == "app"
-                  else '<span class="uas-pill">Abre a pesquisa no site</span>')
+        status = (f'<span class="uas-pill good">{esc(t("Resultados aqui"))}</span>' if it.get("status") == "app"
+                  else f'<span class="uas-pill">{esc(t("Abre a pesquisa no site"))}</span>')
         inner = (f'<span class="uas-site-rank">{int(it.get("rank", 0))}</span>'
                  f'<span class="uas-site-name">{esc(it.get("name"))}</span>'
                  f'<span class="uas-site-meta">{esc(it.get("country"))} · {esc(it.get("category"))}</span>{status}')
@@ -411,23 +418,23 @@ def footer_html(base_url: str, operator: str = "", contact: str = "") -> str:
     base = (base_url or "").rstrip("/")
     if not safe_href(base + "/" if base else None):
         return ""
-    links = [("Privacidade", "/privacidade.html"), ("Termos de utilização", "/termos.html"), ("Cookies", "/cookies.html")]
+    links = [(t("Privacidade"), "/privacidade.html"), (t("Termos de utilização"), "/termos.html"), (t("Cookies"), "/cookies.html")]
     parts = [f'<a href="{esc(base + path)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>' for label, path in links]
     if contact and "@" in contact and not any(c in contact for c in ' <>"\n\r'):
-        parts.append(f'<a href="mailto:{esc(contact)}">Contacto</a>')
+        parts.append(f'<a href="mailto:{esc(contact)}">{esc(t("Contacto"))}</a>')
     owner = f"<span>{esc(operator)}</span>" if operator else ""
     return f'<footer class="uas-footer">{owner}{"".join(parts)}</footer>'
 
 
 def login_html(message: str) -> str:
-    return (f'<div class="uas-hero-copy"><h1>Entra para comparar preços sem perder tempo.</h1><p>{esc(message)}</p></div>')
+    return (f'<div class="uas-hero-copy"><h1>{esc(t("Entra para comparar preços sem perder tempo."))}</h1><p>{esc(t(message))}</p></div>')
 
 
 def values_html() -> str:
-    items = (("Total real, sem surpresas", "Somamos portes, impostos e alfândega ao preço de cada loja."),
-             ("Compra com segurança", "Verificamos o endereço, o certificado e os redirecionamentos antes de abrires a loja."),
-             ("Acompanha o preço", "Guarda artigos em pastas e recebe um aviso quando descem ou chegam ao teu preço-alvo."))
-    cells = "".join(f'<div class="uas-value"><h3>{esc(t)}</h3><p>{esc(d)}</p></div>' for t, d in items)
+    items = ((t("Total real, sem surpresas"), t("Somamos portes, impostos e alfândega ao preço de cada loja.")),
+             (t("Compra com segurança"), t("Verificamos o endereço, o certificado e os redirecionamentos antes de abrires a loja.")),
+             (t("Acompanha o preço"), t("Guarda artigos em pastas e recebe um aviso quando descem ou chegam ao teu preço-alvo.")))
+    cells = "".join(f'<div class="uas-value"><h3>{esc(title)}</h3><p>{esc(text)}</p></div>' for title, text in items)
     return f'<div class="uas-values">{cells}</div>'
 
 
@@ -446,4 +453,52 @@ LOGO_MARK = _read_mark()
 
 def top_html(n_stores: int) -> str:
     return (f'<div class="uas-top"><div class="uas-brand">{LOGO_MARK}<span>Universal<i>.</i>Shopping</span></div>'
-            f'<small>{int(n_stores)} lojas ligadas</small></div>')
+            f'<small>{esc(t("{n} lojas ligadas", n=int(n_stores)))}</small></div>')
+
+
+# ---------- tabelas (pandas) na moeda e na língua da sessão ----------
+_MONEY_COLUMNS = {"Total (€)": "Total ({moeda})", "Preço (€)": "Preço ({moeda})", "Portes (€)": "Portes ({moeda})"}
+
+
+def _translate_cells(series, fn):
+    return series.map(lambda v: fn(v) if isinstance(v, str) and v else v)
+
+
+def table_frame(rows: list[dict], rate: float, sym: str):
+    """Linhas de ui_formatter.to_rows -> (DataFrame para mostrar, {coluna: formato} das colunas de dinheiro).
+    Os valores internos são EUR: aqui convertem-se para a moeda da sessão e traduzem-se cabeçalhos e etiquetas."""
+    import pandas as pd
+    df = pd.DataFrame(rows)
+    digits = 0 if currency() in NO_DECIMALS else 2
+    fmts: dict[str, str] = {}
+    for src, label in _MONEY_COLUMNS.items():
+        if src in df:
+            df[src] = (df[src] * rate).round(digits)
+            fmts[t(label, moeda=sym)] = f"%.{digits}f {sym}"
+    for col in ("Estado", "Risco vendedor"):
+        if col in df:
+            df[col] = _translate_cells(df[col], lambda v: condition_label(v) if col == "Estado" else t(v))
+    df = df.rename(columns={c: (t(_MONEY_COLUMNS[c], moeda=sym) if c in _MONEY_COLUMNS else t(c)) for c in df.columns})
+    return df, fmts
+
+
+def rejected_frame(rows: list[dict], rate: float, sym: str):
+    import pandas as pd
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    digits = 0 if currency() in NO_DECIMALS else 2
+    if "Preço (€)" in df:
+        df["Preço (€)"] = (df["Preço (€)"] * rate).round(digits)
+    if "Motivo" in df:
+        df["Motivo"] = _translate_cells(df["Motivo"], t_dyn)
+    return df.rename(columns={c: (t(_MONEY_COLUMNS[c], moeda=sym) if c in _MONEY_COLUMNS else t(c)) for c in df.columns})
+
+
+def store_frame(rows: list[dict]):
+    import pandas as pd
+    df = pd.DataFrame(rows)
+    for col in ("Estado", "Origem", "Última pesquisa"):
+        if col in df:
+            df[col] = _translate_cells(df[col], t_dyn)
+    return df.rename(columns={c: t(c) for c in df.columns})

@@ -18,4 +18,5 @@ def load_user_context(owner: str = LOCAL_OWNER) -> UserContext:
         regions=p.prefs.regions,
         max_delivery_days=p.prefs.max_delivery_days,
         min_warranty_months=p.prefs.min_warranty_months,
+        language=p.prefs.language,
     )

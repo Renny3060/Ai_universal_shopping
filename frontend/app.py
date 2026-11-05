@@ -22,6 +22,10 @@ import streamlit as st
 import auth
 import ui
 from backend.config import settings
+from backend.i18n import (
+    COUNTRIES, CURRENCY_NAMES, LANGUAGES, convert_from_eur, country_name, default_currency_for, money, normalize_language,
+    set_currency, set_language, symbol as currency_symbol, t, t_dyn,
+)
 from backend.db.init_db import ensure_schema
 from backend.agents.group1_input.pipeline import LAST_RUN as G1_RUN, run_group1
 from backend.agents.group1_input.profile_agent import load_user_context
@@ -56,8 +60,31 @@ from backend.services.store_overview import store_overview
 from backend.services.system_status import cache_stats, clear_search_cache, ollama_status
 from backend.utils.query_cleaning import clean_search_term
 
-st.set_page_config(page_title="Universal Shopping: o preço certo, com portes", page_icon=str(Path(__file__).parent / "static" / "brand" / "logo-64.png"), layout="wide",
-                   initial_sidebar_state="collapsed")
+# Língua: a que a pessoa escolheu nesta sessão; senão a do perfil (mais abaixo); senão a do browser.
+_browser_lang = normalize_language(getattr(getattr(st, "context", None), "locale", None))
+set_language(st.session_state.get("ui_lang") or _browser_lang)
+
+st.set_page_config(page_title=t("Universal Shopping: o preço certo, com portes"), page_icon=str(Path(__file__).parent / "static" / "brand" / "logo-64.png"),
+                   layout="wide", initial_sidebar_state="collapsed")
+
+
+def _on_language_change() -> None:
+    """Seletor de língua: vale já nesta sessão e, com conta (ou em local), fica guardado no perfil."""
+    code = normalize_language(st.session_state.get("ui_lang"))
+    set_language(code)
+    if _ident.owner:
+        try:
+            with SessionLocal() as _db:
+                update_profile(_db, owner=_ident.owner, prefs={"language": code})
+        except Exception:                                 # noqa: BLE001 - a língua nunca pode partir a página
+            pass
+
+
+def _language_picker(where) -> None:
+    if not st.session_state.get("ui_lang"):                 # valor inicial só pelo estado da sessão (com `index=` o Streamlit avisa)
+        st.session_state["ui_lang"] = _browser_lang
+    where.selectbox(t("Língua"), list(LANGUAGES), format_func=LANGUAGES.get, key="ui_lang", on_change=_on_language_change)
+
 
 @st.cache_resource
 def _startup() -> bool:
@@ -70,7 +97,7 @@ def _startup() -> bool:
 
 _problems = settings.production_problems()
 if _problems:                                  # configuração insegura em produção: recusa arrancar em vez de expor dados
-    st.error("Configuração de produção incompleta. O site não arranca até estar corrigida:")
+    st.error(t("Configuração de produção incompleta. O site não arranca até estar corrigida:"))
     for _p in _problems:
         st.markdown(f"- {_p}")
     st.stop()
@@ -81,6 +108,7 @@ _font_base = f"/{_base_path}/app/static/fonts" if _base_path else ui.DEFAULT_FON
 st.markdown(f"<style>{ui.build_css(_font_base)}</style>", unsafe_allow_html=True)
 _ident = auth.current_identity()
 if _ident.owner is None:
+    _language_picker(st.sidebar)
     st.markdown(ui.top_html(len(STORES)), unsafe_allow_html=True)
     with st.container(key="hero"):
         st.markdown(ui.login_html(auth.MESSAGES.get(_ident.reason, auth.MESSAGES[auth.REASON_LOGIN])), unsafe_allow_html=True)
@@ -91,17 +119,16 @@ if _ident.owner is None:
                 except Exception:              # noqa: BLE001 - credenciais por configurar em secrets.toml (o erro ocorre no callback)
                     st.session_state["_login_indisponivel"] = True
 
-            st.button("Entrar com a minha conta", type="primary", on_click=_entrar)
+            st.button(t("Entrar com a minha conta"), type="primary", on_click=_entrar)
             if st.session_state.pop("_login_indisponivel", False):
-                st.error("O início de sessão ainda não está configurado neste servidor. "
-                         "Quem administra: preencher `secrets.toml` (ver DEPLOY.md, secção 4).")
+                st.error(t("O início de sessão ainda não está configurado neste servidor. "
+                           "Quem administra: preencher `secrets.toml` (ver DEPLOY.md, secção 4)."))
         else:
-            st.button("Terminar sessão e tentar com outra conta", on_click=st.logout)
+            st.button(t("Terminar sessão e tentar com outra conta"), on_click=st.logout)
     st.markdown(ui.footer_html(settings.site_base_url, settings.operator_name, settings.contact_email), unsafe_allow_html=True)
     st.stop()
 OWNER = _ident.owner                           # dono dos dados nesta sessão: "local" em modo local, o email verificado em produção
 
-EXAMPLES = ["RTX 5060 até 500 €", "Elden Ring", "Portátil gaming até 1200 €", "Capacete de moto"]
 PAGE_SIZE = 12
 
 
@@ -140,31 +167,35 @@ def _remove_fav(fav_id: int) -> None:
 def _clear_cache() -> None:
     with SessionLocal() as db:
         n = clear_search_cache(db)
-    st.session_state["toast"] = f"Cache limpa ({n} pesquisas guardadas)."
+    st.session_state["toast"] = ("Cache limpa ({n} pesquisas guardadas).", n)
 
 
 def render_tray(selected_items: list) -> None:
     """Bandeja de seleção: verificar a loja, guardar nos favoritos (1 artigo) ou comparar (2 a 6)."""
     if not selected_items:
-        st.caption("Marca «Comparar ou guardar» num artigo para o guardar ou verificar a loja, ou em 2 a 6 para os comparar.")
+        st.caption(t("Marca «Comparar ou guardar» num artigo para o guardar ou verificar a loja, ou em 2 a 6 para os comparar."))
         return
     with st.container(key="tray"):
         head, clear = st.columns([4, 1])
-        head.markdown(f"**{len(selected_items)} {'artigo selecionado' if len(selected_items) == 1 else 'artigos selecionados'}**")
-        clear.button("Limpar seleção", key="clear_sel", on_click=_clear_selection, width="stretch")
+        head.markdown("**" + (t("1 artigo selecionado") if len(selected_items) == 1 else t("{n} artigos selecionados", n=len(selected_items))) + "**")
+        clear.button(t("Limpar seleção"), key="clear_sel", on_click=_clear_selection, width="stretch")
 
         if len(selected_items) > MAX_ITEMS:
-            st.warning(f"Máximo de {MAX_ITEMS} artigos para comparar. Desmarca alguns.")
+            st.warning(t("Máximo de {n} artigos para comparar. Desmarca alguns.", n=MAX_ITEMS))
             return
 
         if len(selected_items) >= MIN_ITEMS:
             cmp = compare(selected_items)
             st.success(cmp.verdict)
-            with st.expander("Tabela de comparação e notas"):
+            with st.expander(t("Tabela de comparação e notas")):
                 for n in cmp.notes:
                     st.caption(f"ℹ️ {n}")
                 # Tudo em texto: cada linha mistura números e texto e o Arrow (tabelas do Streamlit) não aceita colunas mistas.
                 df = pd.DataFrame(cmp.rows).drop(columns=["Link"], errors="ignore")
+                for _k in ("Preço", "Portes", "Impostos", "Total"):                  # dinheiro na moeda de apresentação
+                    if _k in df:
+                        df[_k] = [money(v) if v is not None and v == v else None for v in df[_k]]
+                df = df.rename(columns={c: t(c) for c in df.columns if c != "Loja"})
                 seen: dict = {}                       # dois artigos da mesma loja geravam colunas repetidas: "loja", "loja (2)"...
                 labels = []
                 for loja in df["Loja"].astype(str):
@@ -179,126 +210,144 @@ def render_tray(selected_items: list) -> None:
         chosen = chosen_item.product
         st.caption(chosen.title)
         s1, s2 = st.columns(2)
-        for col, label, mode in ((s1, "🔒 Verificar e abrir a loja", "open"), (s2, "🛒 Verificar antes de encomendar", "order")):
+        for col, label, mode in ((s1, t("🔒 Verificar e abrir a loja"), "open"), (s2, t("🛒 Verificar antes de encomendar"), "order")):
             if col.button(label, key=f"sec_{mode}", width="stretch"):
                 cfg = STORES.get(chosen.store)
-                with st.spinner("A verificar o site..."):
+                with st.spinner(t("A verificar o site...")):
                     chk = check_site(chosen.url, cfg) if mode == "open" else pre_order_checklist(chosen_item, cfg)
                 if chk.level == BLOCK:
-                    st.error("Bloqueado: " + "; ".join(chk.problems))
+                    st.error(t("Bloqueado: ") + "; ".join(t_dyn(x) for x in chk.problems))
                 else:
                     for w in chk.warnings:
-                        st.warning(w)
-                    st.success("Verificações feitas: " + ", ".join(chk.checks_done))
-                    st.link_button("Abrir no site da loja", chk.final_url or chosen.url)
+                        st.warning(t_dyn(w))
+                    st.success(t("Verificações feitas: ") + ", ".join(t_dyn(x) for x in chk.checks_done))
+                    st.link_button(t("Abrir no site da loja"), chk.final_url or chosen.url)
 
-        with st.expander("Guardar nos favoritos"):
+        with st.expander(t("Guardar nos favoritos")):
             with SessionLocal() as db:
                 folder_names = [f.name for f in list_folders(db, OWNER)] or ["Geral"]
             c1, c2, c3 = st.columns(3)
-            folder = c1.selectbox("Pasta", folder_names, key="fav_folder")
-            new_folder = c2.text_input("Ou cria uma pasta nova", key="fav_new_folder")
-            target = c3.number_input("Preço-alvo (€, 0 = sem alvo)", min_value=0.0, value=0.0, step=10.0, key="fav_target")
-            note = st.text_input("Nota (opcional)", key="fav_note")
-            if st.button("⭐ Guardar nos favoritos", type="primary"):
+            folder = c1.selectbox(t("Pasta"), folder_names, key="fav_folder")
+            new_folder = c2.text_input(t("Ou cria uma pasta nova"), key="fav_new_folder")
+            target = c3.number_input(t("Preço-alvo (€, 0 = sem alvo)"), min_value=0.0, value=0.0, step=10.0, key="fav_target")
+            note = st.text_input(t("Nota (opcional)"), key="fav_note")
+            if st.button(t("⭐ Guardar nos favoritos"), type="primary"):
                 try:
                     with SessionLocal() as db:
                         add_favorite(db, chosen.store, chosen.external_id, folder_name=new_folder.strip() or folder, owner=OWNER,
                                      note=note.strip() or None, target_price=target or None)
-                    st.success("Guardado nos favoritos.")
+                    st.success(t("Guardado nos favoritos."))
                 except FavoriteError as e:
                     st.error(str(e))
 
 
 # ---------- Barra lateral: perfil, definições e estado ----------
 user = load_user_context(OWNER)
+if not st.session_state.get("ui_lang") and user.language:            # sem escolha nesta sessão: vale a do perfil
+    st.session_state["ui_lang"] = user.language
+set_language(st.session_state.get("ui_lang") or _browser_lang)
+set_currency(user.currency)
+EXAMPLES = [t("RTX 5060 até 500 €"), "Elden Ring", t("Portátil gaming até 1200 €"), t("Capacete de moto")]
+_RATE = convert_from_eur(1.0) or 1.0                                  # unidades da moeda de apresentação por 1 EUR
+_CUR_SYM = currency_symbol()
 with st.sidebar:
-    st.header("Perfil")
-    st.write(f"País: **{user.country}** · Moeda: **{user.currency}**")
-    with st.expander("Editar perfil"):
+    _language_picker(st)
+    st.header(t("Perfil"))
+    st.write(t("País: **{pais}** · Moeda: **{moeda}**", pais=country_name(user.country), moeda=f"{user.currency} {_CUR_SYM}"))
+    with st.expander(t("Editar perfil")):
         with SessionLocal() as _db:
             prof = get_profile(_db, OWNER)
             _db.commit()
         with st.form("profile_form"):
-            p_name = st.text_input("Nome", prof.name)
+            p_name = st.text_input(t("Nome"), prof.name)
             c1, c2 = st.columns(2)
-            p_country = c1.text_input("País (2 letras)", prof.country)
-            p_currency = c2.text_input("Moeda (3 letras)", prof.currency)
-            p_postal = st.text_input("Código postal", prof.postal_code or "")
-            p_regions = st.multiselect("Regiões de lojas (vazio = todas)", ["PT", "EU", "US", "WORLD"],
-                                       default=prof.prefs.regions, placeholder="Todas")
-            p_conds = st.multiselect("Estados preferidos (vazio = todos)", ["new", "refurbished", "used"],
-                                     default=prof.prefs.preferred_conditions, placeholder="Todos")
+            _countries = sorted(set(COUNTRIES) | {prof.country}, key=lambda c: country_name(c).lower())
+            p_country = c1.selectbox(t("País"), _countries, index=_countries.index(prof.country), format_func=country_name)
+            _currencies = [""] + sorted(set(CURRENCY_NAMES) | {prof.currency})
+            p_currency = c2.selectbox(
+                t("Moeda"), _currencies, index=_currencies.index(prof.currency),
+                format_func=lambda c: t("Automática (do país)") if not c else f"{c} · {CURRENCY_NAMES.get(c, c)}")
+            p_postal = st.text_input(t("Código postal"), prof.postal_code or "")
+            p_regions = st.multiselect(t("Regiões de lojas (vazio = todas)"), ["PT", "EU", "US", "WORLD"],
+                                       default=prof.prefs.regions, placeholder=t("Todas"))
+            p_conds = st.multiselect(t("Estados preferidos (vazio = todos)"), ["new", "refurbished", "used"],
+                                     default=prof.prefs.preferred_conditions, placeholder=t("Todos"))
             d1, d2 = st.columns(2)
-            p_days = d1.number_input("Entrega máx. (dias, 0 = sem limite)", 0, 120, prof.prefs.max_delivery_days or 0)
-            p_warr = d2.number_input("Garantia mín. (meses, 0 = sem)", 0, 120, prof.prefs.min_warranty_months or 0)
-            p_email = st.checkbox("Receber alertas de preço por email", value=prof.prefs.email_alerts, disabled="@" not in OWNER,
-                                  help="Só enviamos email se ativares isto. Podes desativar quando quiseres."
-                                  if "@" in OWNER else "Disponível quando entras com uma conta.")
-            if st.form_submit_button("Guardar perfil"):
+            p_days = d1.number_input(t("Entrega máx. (dias, 0 = sem limite)"), 0, 120, prof.prefs.max_delivery_days or 0)
+            p_warr = d2.number_input(t("Garantia mín. (meses, 0 = sem)"), 0, 120, prof.prefs.min_warranty_months or 0)
+            p_email = st.checkbox(t("Receber alertas de preço por email"), value=prof.prefs.email_alerts, disabled="@" not in OWNER,
+                                  help=t("Só enviamos email se ativares isto. Podes desativar quando quiseres.")
+                                  if "@" in OWNER else t("Disponível quando entras com uma conta."))
+            if st.form_submit_button(t("Guardar perfil")):
                 try:
                     with SessionLocal() as _db:
                         update_profile(
-                            _db, owner=OWNER, name=p_name, country=p_country, currency=p_currency, postal_code=p_postal or None,
+                            _db, owner=OWNER, name=p_name, country=p_country, currency=p_currency or default_currency_for(p_country),
+                            postal_code=p_postal or None,
                             prefs={"regions": p_regions, "preferred_conditions": p_conds,
                                    "max_delivery_days": p_days or None, "min_warranty_months": p_warr or None,
                                    "email_alerts": bool(p_email and "@" in OWNER)},
                         )
-                    st.success("Perfil guardado.")
+                    st.success(t("Perfil guardado."))
                     st.rerun()
                 except ProfileError as e:
                     st.error(str(e))
     excluded = st.multiselect(
-        f"Lojas a excluir ({len(STORES)} disponíveis)",
+        t("Lojas a excluir ({n} disponíveis)", n=len(STORES)),
         list(STORES),
-        format_func=lambda s: f"{s} · {'/'.join(STORES[s].get('verticals') or ['todas'])}",
+        format_func=lambda s: f"{s} · {'/'.join(STORES[s].get('verticals') or [t('todas')])}",
         default=[s for s in user.excluded_stores if s in STORES],
-        placeholder="Nenhuma",
+        placeholder=t("Nenhuma"),
     )
     if set(excluded) != set(user.excluded_stores):
         with SessionLocal() as _db:
             update_profile(_db, owner=OWNER, excluded_stores=list(excluded))
 
-    use_cache = st.checkbox("Usar cache (mais rápido)", value=True)
-    vertical_choice = st.selectbox("Tipo de pesquisa", ["Automático", "Todas as lojas", "tech", "general", "cars", "moto"])
+    use_cache = st.checkbox(t("Usar cache (mais rápido)"), value=True)
+    vertical_choice = st.selectbox(t("Tipo de pesquisa"), ["auto", "all", "tech", "general", "cars", "moto"],
+                                   format_func=lambda v: {"auto": t("Automático"), "all": t("Todas as lojas")}.get(v, v))
     store_box = st.container()      # preenchida no fim do script, com o resultado da pesquisa atual
 
     st.divider()
     if settings.auth_required:
-        st.caption(f"Sessão iniciada: {OWNER}")
-        st.button("Terminar sessão", on_click=st.logout, width="stretch")
-    with st.expander("Os meus dados"):
-        st.caption("Tens direito a receber uma cópia dos teus dados e a apagá-los.")
+        st.caption(t("Sessão iniciada: {conta}", conta=OWNER))
+        st.button(t("Terminar sessão"), on_click=st.logout, width="stretch")
+    with st.expander(t("Os meus dados")):
+        st.caption(t("Tens direito a receber uma cópia dos teus dados e a apagá-los."))
         with SessionLocal() as _db:
             _export = json.dumps(export_user_data(_db, OWNER), ensure_ascii=False, indent=2)
-        st.download_button("Exportar os meus dados (JSON)", data=_export.encode("utf-8"), file_name="os-meus-dados.json",
+        st.download_button(t("Exportar os meus dados (JSON)"), data=_export.encode("utf-8"), file_name="os-meus-dados.json",
                            mime="application/json", width="stretch")
-        _confirm = st.checkbox("Quero apagar a minha conta e todos os meus dados (não se pode desfazer)", key="confirm_delete")
-        if st.button("Apagar a minha conta", disabled=not _confirm, width="stretch"):
+        _confirm = st.checkbox(t("Quero apagar a minha conta e todos os meus dados (não se pode desfazer)"), key="confirm_delete")
+        if st.button(t("Apagar a minha conta"), disabled=not _confirm, width="stretch"):
             with SessionLocal() as _db:
                 _gone = delete_user_data(_db, OWNER)
             st.session_state.clear()
-            st.session_state["deleted_msg"] = f"Conta apagada ({_gone['favoritos']} favoritos, {_gone['pesquisas']} pesquisas)."
+            st.session_state["deleted_msg"] = ("Conta apagada ({fav} favoritos, {pes} pesquisas).", _gone["favoritos"], _gone["pesquisas"])
             if settings.auth_required:
                 st.logout()
             else:
                 st.rerun()
-    st.subheader("Estado do sistema")
+    st.subheader(t("Estado do sistema"))
     _ol = ollama_status()
-    st.markdown(ui.status_line_html("IA local (Ollama)", _ol.online and _ol.model_ready, _ol.detail), unsafe_allow_html=True)
+    st.markdown(ui.status_line_html(t("IA local (Ollama)"), _ol.online and _ol.model_ready, _ol.detail), unsafe_allow_html=True)
     with SessionLocal() as _db:
         _cs = cache_stats(_db)
-    st.markdown(ui.status_line_html(f"{len(STORES)} lojas ligadas", True,
-                                    f"{_cs['products']} produtos e {_cs['price_points']} preços guardados neste computador"),
+    st.markdown(ui.status_line_html(t("{n} lojas ligadas", n=len(STORES)), True,
+                                    t("{p} produtos e {h} preços guardados neste computador", p=_cs["products"], h=_cs["price_points"])),
                 unsafe_allow_html=True)
-    st.button(f"Limpar cache de pesquisas ({_cs['entries']})", on_click=_clear_cache, width="stretch")
+    st.button(t("Limpar cache de pesquisas ({n})", n=_cs["entries"]), on_click=_clear_cache, width="stretch")
     if "toast" in st.session_state:
-        st.toast(st.session_state.pop("toast"))
+        _toast = st.session_state.pop("toast")
+        st.toast(t(_toast[0], n=_toast[1]) if isinstance(_toast, tuple) else t(_toast))
 
+if "deleted_msg" in st.session_state:
+    _m = st.session_state.pop("deleted_msg")
+    st.success(t(_m[0], fav=_m[1], pes=_m[2]))
 _n_stores = len(STORES)
 _n_countries = len({(c.get("country") or "").upper() for c in STORES.values() if c.get("country")})
 st.markdown(ui.top_html(_n_stores), unsafe_allow_html=True)
-tab_search, tab_top, tab_fav = st.tabs(["Pesquisar", "Maiores lojas", "Favoritos"])
+tab_search, tab_top, tab_fav = st.tabs([t("Pesquisar"), t("Maiores lojas"), t("Favoritos")])
 
 # =====================================================================
 # Separador: Pesquisa
@@ -307,16 +356,16 @@ with tab_search:
     with st.container(key="hero"):
         st.markdown(ui.hero_html(_n_stores, _n_countries), unsafe_allow_html=True)
         with st.form("search_form", border=False):
-            text = st.text_area("O que procuras?", key="query", height=90, label_visibility="collapsed",
-                                placeholder="Descreve o que queres: nome, especificações, orçamento, estado... sem limite de texto")
-            submitted = st.form_submit_button("Pesquisar", type="primary", width="stretch")
+            text = st.text_area(t("O que procuras?"), key="query", height=90, label_visibility="collapsed",
+                                placeholder=t("Descreve o que queres: nome, especificações, orçamento, estado... sem limite de texto"))
+            submitted = st.form_submit_button(t("Pesquisar"), type="primary", width="stretch")
         with st.container(key="chips"):
             for _col, _ex in zip(st.columns(len(EXAMPLES)), EXAMPLES):
                 _col.button(_ex, key=f"ex-{_ex}", on_click=_pick_example, args=(_ex,))
         with SessionLocal() as _db:
             _recent = [q for q in recent_searches(_db, 5, owner=OWNER) if q not in EXAMPLES]
         if _recent:
-            st.markdown('<div class="uas-recents-label">Pesquisas recentes</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="uas-recents-label">{ui.esc(t("Pesquisas recentes"))}</div>', unsafe_allow_html=True)
             with st.container(key="recents"):
                 for _col, _q in zip(st.columns(len(_recent)), _recent):
                     _col.button(_q, key=f"rc-{hashlib.md5(_q.encode()).hexdigest()[:8]}", on_click=_pick_example, args=(_q,))
@@ -326,15 +375,15 @@ with tab_search:
         st.session_state["search_id"] = time.time()
         st.session_state["facts"] = {}          # factos de páginas de produtos são da pesquisa anterior
         st.session_state["facts_errors"] = {}
-        status = st.status("A pesquisar nas lojas...", expanded=True)
-        bar = status.progress(0.0, text="A preparar o pedido...")
+        status = st.status(t("A pesquisar nas lojas..."), expanded=True)
+        bar = status.progress(0.0, text=t("A preparar o pedido..."))
         feed = status.empty()
         seen_lines: list[str] = []
 
         def on_progress(store: str, n_items: int, error: str | None, done: int, total: int) -> None:
             """Chamada a cada loja que termina (na thread do script, por isso pode atualizar a interface)."""
-            bar.progress(done / max(total, 1), text=f"{done}/{total} lojas")
-            mark = f"{n_items} artigos" if n_items else ("sem resultados" if error == NO_RESULTS else "falhou")
+            bar.progress(done / max(total, 1), text=t("{done}/{total} lojas", done=done, total=total))
+            mark = t("{n} artigos", n=n_items) if n_items else (t("sem resultados") if error == NO_RESULTS else t("falhou"))
             seen_lines.append(f"{'✅' if n_items else '➖'} {store}: {mark}")
             feed.markdown("\n\n".join(seen_lines[-8:]))
 
@@ -347,22 +396,22 @@ with tab_search:
                 eq = g1_future.result()
                 term = clean_search_term(" ".join(eq.query.keywords[:3])) or term
             hint = category_hint(term, text)
-            if vertical_choice == "Automático":
+            if vertical_choice == "auto":
                 vertical = detect_vertical(text)
-            elif vertical_choice == "Todas as lojas":
+            elif vertical_choice == "all":
                 vertical = None
             else:
                 vertical = vertical_choice
             results, errors = search_all(term, excluded=excluded, use_cache=use_cache, hint=hint, vertical=vertical,
                                          regions=user.regions or None, home_country=user.country, on_progress=on_progress)
-            bar.progress(1.0, text="Lojas concluídas; a validar os resultados...")
+            bar.progress(1.0, text=t("Lojas concluídas; a validar os resultados..."))
             eq = eq or g1_future.result()
             req, specs = finalize_request(req, eq)
         if infer_wanted_category(term):
             budget_max = req.max_budget
             titles = [r.title for r in sorted(results, key=lambda r: r.price) if not (budget_max and r.price > budget_max)]
             classify_titles(titles)
-        status.update(label=f"Pesquisa concluída: {len(results)} artigos encontrados", state="complete", expanded=False)
+        status.update(label=t("Pesquisa concluída: {n} artigos encontrados", n=len(results)), state="complete", expanded=False)
         with SessionLocal() as _db:
             log_search(_db, text, len(results), owner=OWNER)
         st.session_state["search"] = {
@@ -372,13 +421,13 @@ with tab_search:
 
     if go and text.strip():
         if len(text) > settings.max_query_chars:
-            st.error(f"O pedido é demasiado longo (máximo {settings.max_query_chars} caracteres).")
+            st.error(t("O pedido é demasiado longo (máximo {n} caracteres).", n=settings.max_query_chars))
         elif not (_decision := check_search(OWNER)).ok:
-            st.warning(f"{_decision.reason} Tenta de novo daqui a {_decision.retry_after_s} segundos.")
+            st.warning(t_dyn(_decision.reason) + " " + t("Tenta de novo daqui a {s} segundos.", s=_decision.retry_after_s))
         else:
             with search_slot() as _got:
                 if not _got:
-                    st.warning("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes.")
+                    st.warning(t("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes."))
                 else:
                     run_search_ui(text)
 
@@ -403,13 +452,13 @@ with tab_search:
         ranked = [i.model_copy(deep=True) for i in _base]
 
         if data.get("llm_failed"):
-            st.warning("Ollama indisponível: o pedido foi interpretado só por regras (orçamento, estado, marca e "
-                       "requisitos numéricos); preferências mais subtis podem ter-se perdido.")
+            st.warning(t("Ollama indisponível: o pedido foi interpretado só por regras (orçamento, estado, marca e "
+                         "requisitos numéricos); preferências mais subtis podem ter-se perdido."))
         if LAST_RUN.get("skipped_titles"):
-            st.warning(f"{LAST_RUN['skipped_titles']} títulos ficaram sem classificação por LLM (limite de tempo): "
-                       "podem aparecer artigos de outra categoria. Volta a pesquisar daqui a 5 minutos para completar.")
+            st.warning(t("{n} títulos ficaram sem classificação por LLM (limite de tempo): "
+                         "podem aparecer artigos de outra categoria. Volta a pesquisar daqui a 5 minutos para completar.", n=LAST_RUN["skipped_titles"]))
         if LAST_RUN["failed_titles"]:
-            st.warning(f"{LAST_RUN['failed_titles']} títulos classificados só pelas regras (Ollama desligado?).")
+            st.warning(t("{n} títulos classificados só pelas regras (Ollama desligado?).", n=LAST_RUN["failed_titles"]))
 
         # Stock/portes reais já verificados nas páginas de produtos (botão abaixo): reaplicados a cada rerun
         for _i in ranked:
@@ -420,30 +469,34 @@ with tab_search:
         # ---------- Filtros dinâmicos (Agente 19): não voltam a pesquisar ----------
         opts = available_options(ranked)
         total_found = len(ranked)
-        budget = f"{req.max_budget:.0f} €" if req.max_budget else "sem limite"
-        with st.expander("Filtros e interpretação do pedido", expanded=False):
-            st.caption(f"{describe(req)} Termo pesquisado: **{term}**. Orçamento máximo: **{budget}**. "
-                       f"Categoria: **{wanted or 'qualquer'}**. Tipo de pesquisa: {data.get('vertical') or 'todas as lojas'}.")
+        budget = money(req.max_budget) if req.max_budget else t("sem limite")
+        with st.expander(t("Filtros e interpretação do pedido"), expanded=False):
+            st.caption(t("{descricao} Termo pesquisado: **{termo}**. Orçamento máximo: **{orcamento}**. "
+                         "Categoria: **{categoria}**. Tipo de pesquisa: {tipo}.", descricao=t_dyn(describe(req)), termo=term, orcamento=budget,
+                         categoria=wanted or t("qualquer"), tipo=data.get("vertical") or t("todas as lojas")))
             f1, f2, f3 = st.columns(3)
             lo, hi = float(opts["min_total"]), float(opts["max_total"])
-            price_range = f1.slider("Custo total (€)", lo, hi, (lo, hi)) if hi > lo else (lo, hi)
-            f_stores = f2.multiselect("Lojas", opts["stores"], placeholder="Todas")
-            f_conditions = f3.multiselect("Estado", opts["conditions"], placeholder="Todos")
+            lo_d, hi_d = lo * _RATE, hi * _RATE                       # o seletor mostra a moeda de apresentação; o filtro usa EUR
+            price_range = (f1.slider(t("Custo total ({moeda})", moeda=_CUR_SYM), lo_d, hi_d, (lo_d, hi_d)) if hi_d > lo_d else (lo_d, hi_d))
+            price_eur = (lo if price_range[0] <= lo_d + 1e-6 else price_range[0] / _RATE,
+                         hi if price_range[1] >= hi_d - 1e-6 else price_range[1] / _RATE)
+            f_stores = f2.multiselect(t("Lojas"), opts["stores"], placeholder=t("Todas"))
+            f_conditions = f3.multiselect(t("Estado"), opts["conditions"], placeholder=t("Todos"))
             g1, g2, g3 = st.columns(3)
-            f_countries = g1.multiselect("País de origem", opts["countries"], placeholder="Todos")
-            f_text = g2.text_input("Palavras no título")
-            f_score = g3.slider("Score mínimo", 0, 100, 0)
+            f_countries = g1.multiselect(t("País de origem"), opts["countries"], placeholder=t("Todos"))
+            f_text = g2.text_input(t("Palavras no título"))
+            f_score = g3.slider(t("Score mínimo"), 0, 100, 0)
             h1, h2 = st.columns(2)
-            only_own = h1.checkbox("Só vendidos pela própria loja")
-            only_ship = h2.checkbox("Só com portes conhecidos")
+            only_own = h1.checkbox(t("Só vendidos pela própria loja"))
+            only_ship = h2.checkbox(t("Só com portes conhecidos"))
             k1, k2, k3 = st.columns(3)
-            f_regions = k1.multiselect("Região da loja", opts["regions"], default=[r for r in user.regions if r in opts["regions"]],
-                                       placeholder="Todas")
-            f_days = k2.number_input("Entrega máx. (dias, 0 = sem limite)", 0, 120, user.max_delivery_days or 0)
-            f_warr = k3.number_input("Garantia mín. (meses, 0 = sem)", 0, 120, user.min_warranty_months or 0)
-            no_risk = st.checkbox("Esconder vendedores de risco alto", value=True)
+            f_regions = k1.multiselect(t("Região da loja"), opts["regions"], default=[r for r in user.regions if r in opts["regions"]],
+                                       placeholder=t("Todas"))
+            f_days = k2.number_input(t("Entrega máx. (dias, 0 = sem limite)"), 0, 120, user.max_delivery_days or 0)
+            f_warr = k3.number_input(t("Garantia mín. (meses, 0 = sem)"), 0, 120, user.min_warranty_months or 0)
+            no_risk = st.checkbox(t("Esconder vendedores de risco alto"), value=True)
         ranked = apply_filters(ranked, FilterSpec(
-            min_total=price_range[0] if hi > lo else None, max_total=price_range[1] if hi > lo else None,
+            min_total=price_eur[0] if hi > lo else None, max_total=price_eur[1] if hi > lo else None,
             stores=f_stores, conditions=f_conditions, countries=f_countries,
             only_own_seller=only_own, only_known_shipping=only_ship, min_score=float(f_score), text=f_text,
             regions=f_regions, max_delivery_days=f_days or None, min_warranty_months=f_warr or None,
@@ -453,41 +506,41 @@ with tab_search:
         hidden = total_found - len(ranked)
 
         if not ranked:
-            st.warning("Sem resultados dentro dos teus critérios. Alarga os filtros ou vê os rejeitados mais abaixo.")
+            st.warning(t("Sem resultados dentro dos teus critérios. Alarga os filtros ou vê os rejeitados mais abaixo."))
         else:
             rows = to_rows(ranked)
             st.markdown(ui.summary_html(len(ranked), len({i.product.store for i in ranked}), min(i.total_cost for i in ranked)),
                         unsafe_allow_html=True)
             if hidden:
-                st.caption(f"{hidden} artigo(s) escondido(s) pelos filtros.")
+                st.caption(t("{n} artigo(s) escondido(s) pelos filtros.", n=hidden))
 
             # ---------- Barra de ferramentas ----------
             _t1, _t2, _t3, _t4 = st.columns(4)
-            _t1.selectbox("Ordenar por", list(SORT_OPTIONS), format_func=SORT_OPTIONS.get, key="sort_key")
-            view = _t2.segmented_control("Vista", ["Cartões", "Tabela"], default="Cartões", key="view") or "Cartões"
+            _t1.selectbox(t("Ordenar por"), list(SORT_OPTIONS), format_func=lambda k: t(SORT_OPTIONS[k]), key="sort_key")
+            view = _t2.segmented_control(t("Vista"), ["cards", "table"], default="cards", key="view",
+                                         format_func=lambda v: t("Cartões") if v == "cards" else t("Tabela")) or "cards"
             _t3.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
-            _t3.download_button("Exportar para Excel (CSV)", data=rows_to_csv(rows).encode("utf-8-sig"),
+            _t3.download_button(t("Exportar para Excel (CSV)"), data=rows_to_csv(rows).encode("utf-8-sig"),
                                 file_name=f"{slugify(term) or 'pesquisa'}.csv", mime="text/csv", width="stretch")
             _t4.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
-            if _t4.button("🔎 Confirmar stock e portes (10 primeiros)", width="stretch"):
-                with st.spinner("A abrir as páginas dos produtos..."):
+            if _t4.button(t("🔎 Confirmar stock e portes (10 primeiros)"), width="stretch"):
+                with st.spinner(t("A abrir as páginas dos produtos...")):
                     _found, _errs = gather_facts(ranked, STORES, top=10)
                 st.session_state.setdefault("facts", {}).update(_found)
                 st.session_state["facts_errors"] = _errs
                 st.rerun()
             if st.session_state.get("facts"):
-                st.caption(f"✔ {len(st.session_state['facts'])} páginas de produto verificadas "
-                           f"({len(st.session_state.get('facts_errors', {}))} sem resposta).")
+                st.caption(t("✔ {n} páginas de produto verificadas ({m} sem resposta).", n=len(st.session_state["facts"]),
+                             m=len(st.session_state.get("facts_errors", {}))))
 
-            if view == "Tabela":
+            if view == "table":
+                _df, _fmts = ui.table_frame(rows, _RATE, _CUR_SYM)
                 event = st.dataframe(
-                    pd.DataFrame(rows), hide_index=True, on_select="rerun", selection_mode="multi-row", key="results_table",
+                    _df, hide_index=True, on_select="rerun", selection_mode="multi-row", key="results_table",
                     column_config={
-                        "Imagem": st.column_config.ImageColumn("Foto"),
-                        "Link": st.column_config.LinkColumn("Ver", display_text="Abrir"),
-                        "Total (€)": st.column_config.NumberColumn(format="%.2f €"),
-                        "Preço (€)": st.column_config.NumberColumn(format="%.2f €"),
-                        "Portes (€)": st.column_config.NumberColumn(format="%.2f €"),
+                        t("Imagem"): st.column_config.ImageColumn(t("Foto")),
+                        t("Link"): st.column_config.LinkColumn(t("Ver"), display_text=t("Abrir")),
+                        **{c: st.column_config.NumberColumn(format=f) for c, f in _fmts.items()},
                         "Score": st.column_config.ProgressColumn("Score", min_value=0, max_value=100, format="%.0f"),
                     },
                 )
@@ -518,62 +571,64 @@ with tab_search:
                     for col, item, row in zip(st.columns(4), ranked[start:shown][:4], rows[start:shown][:4]):
                         with col, st.container(key=f"card-{_card_key(item)}"):
                             st.markdown(ui.card_html(row, badges.get(row["Link"])), unsafe_allow_html=True)
-                            st.checkbox("Comparar ou guardar", key=f"cmp-{_card_key(item)}")
+                            st.checkbox(t("Comparar ou guardar"), key=f"cmp-{_card_key(item)}")
                 if shown < len(ranked):
-                    st.button(f"Mostrar mais ({len(ranked) - shown} restantes)", width="stretch",
+                    st.button(t("Mostrar mais ({n} restantes)", n=len(ranked) - shown), width="stretch",
                               on_click=lambda: st.session_state.__setitem__("shown", shown + PAGE_SIZE))
 
-            avisos = sorted({w for i in ranked for w in i.warnings})
+            avisos = sorted({t_dyn(w) for i in ranked for w in i.warnings})
             if avisos:
-                with st.expander(f"Avisos sobre os resultados ({len(avisos)})"):
+                with st.expander(t("Avisos sobre os resultados ({n})", n=len(avisos))):
                     for w in avisos:
                         st.caption(f"⚠️ {w}")
 
         for loja, erro in data["errors"].items():
             if erro == NO_RESULTS:
-                st.caption(f"Sem resultados em {loja}.")
+                st.caption(t("Sem resultados em {loja}.", loja=loja))
             else:
                 link = direct_search_url(loja, term)
-                where = f" · [pesquisar diretamente no site]({link})" if link else ""
-                st.warning(f"Não deu para ler {loja}: {erro}{where}")
+                where = " · " + t("[pesquisar diretamente no site]({link})", link=link) if link else ""
+                st.warning(t("Não deu para ler {loja}: {erro}{onde}", loja=loja, erro=t_dyn(erro), onde=where))
 
         if len(ranked) < MIN_RESULTS and rejected:
             close = near_misses(rejected, wanted, req.max_budget, min_budget=req.min_budget)
             if close:
-                st.info("Poucos resultados. Quase cumprem o pedido (só falham estado, marca ou orçamento mínimo):")
+                st.info(t("Poucos resultados. Quase cumprem o pedido (só falham estado, marca ou orçamento mínimo):"))
                 st.dataframe(
-                    pd.DataFrame([{"Preço (€)": r.product.price, "Loja": r.product.store, "Título": r.product.title,
-                                   "Falha": r.reason, "Link": r.product.url} for r in close]),
-                    hide_index=True, column_config={"Link": st.column_config.LinkColumn("Link", display_text="abrir")},
+                    pd.DataFrame([{t("Preço ({moeda})", moeda=_CUR_SYM): round(r.product.price * _RATE, 2), t("Loja"): r.product.store,
+                                   t("Título"): r.product.title, t("Falha"): t_dyn(r.reason), t("Link"): r.product.url} for r in close]),
+                    hide_index=True, column_config={t("Link"): st.column_config.LinkColumn(t("Link"), display_text=t("abrir"))},
                 )
 
         if rejected:
-            with st.expander(f"Rejeitados ({len(rejected)})"):
-                st.dataframe(pd.DataFrame(rejected_rows(rejected)), hide_index=True)
+            with st.expander(t("Rejeitados ({n})", n=len(rejected))):
+                st.dataframe(ui.rejected_frame(rejected_rows(rejected), _RATE, _CUR_SYM), hide_index=True)
 
 # =====================================================================
 # Separador: Maiores lojas do mundo (ligação direta à pesquisa de cada uma)
 # =====================================================================
 with tab_top:
     _sites = load_top_sites()
-    st.markdown("### As maiores lojas do mundo")
-    st.write(f"{len(_sites)} lojas. Escreve o que procuras e abre a pesquisa diretamente em cada uma. As que já são lidas pela app "
-             "mostram os resultados no separador Pesquisar; as outras (como a Amazon ou o Walmart, que bloqueiam leitura automática) "
-             "abrem no site da própria loja.")
+    st.markdown("### " + t("As maiores lojas do mundo"))
+    st.write(t("{n} lojas. Escreve o que procuras e abre a pesquisa diretamente em cada uma. As que já são lidas pela app "
+               "mostram os resultados no separador Pesquisar; as outras (como a Amazon ou o Walmart, que bloqueiam leitura automática) "
+               "abrem no site da própria loja.", n=len(_sites)))
     _last = (st.session_state.get("search") or {}).get("term", "")
-    _term = st.text_input("O que procuras?", value=_last, key="top_term", placeholder="Ex.: auscultadores bluetooth")
+    _term = st.text_input(t("O que procuras?"), value=_last, key="top_term", placeholder=t("Ex.: auscultadores bluetooth"))
     _c1, _c2 = st.columns(2)
-    _regions = _c1.multiselect("Região", list(TOP_REGIONS), format_func=TOP_REGIONS.get, key="top_regions", placeholder="Todas")
-    _cats = _c2.multiselect("Categoria", [c for c in TOP_CATEGORIES if c != "ge"], format_func=TOP_CATEGORIES.get,
-                            key="top_cats", placeholder="Todas")
+    _regions = _c1.multiselect(t("Região"), list(TOP_REGIONS), format_func=lambda r: t_dyn(TOP_REGIONS[r]), key="top_regions", placeholder=t("Todas"))
+    _cats = _c2.multiselect(t("Categoria"), [c for c in TOP_CATEGORIES if c != "ge"], format_func=lambda c: t_dyn(TOP_CATEGORIES[c]),
+                            key="top_cats", placeholder=t("Todas"))
     _shown = filter_sites(_sites, _regions, _cats)
     _items = [{"rank": s.rank, "name": s.name, "country": s.country, "category": s.category,
                "href": search_link(s, _term), "status": in_app_status(s, STORES)} for s in _shown]
-    st.caption(f"{len(_items)} lojas" + (" · a pesquisa abre já com o teu termo" if _term.strip()
-                                         else " · escreve um termo para abrir a pesquisa já preenchida"))
+    for _it in _items:
+        _it["category"] = t_dyn(TOP_CATEGORIES.get(_it["category"], _it["category"]))
+    st.caption(t("{n} lojas", n=len(_items)) + (" · " + t("a pesquisa abre já com o teu termo") if _term.strip()
+                                                  else " · " + t("escreve um termo para abrir a pesquisa já preenchida")))
     st.markdown(ui.sites_grid_html(_items), unsafe_allow_html=True)
-    st.caption("A seleção é aproximada (volume e tráfego) e os endereços de pesquisa vêm de memória: se uma pesquisa não abrir, "
-               "a loja mudou o endereço; entra no site e pesquisa lá.")
+    st.caption(t("A seleção é aproximada (volume e tráfego) e os endereços de pesquisa vêm de memória: se uma pesquisa não abrir, "
+                 "a loja mudou o endereço; entra no site e pesquisa lá."))
 
 # =====================================================================
 # Separador: Favoritos (cartões, histórico de preço e alertas)
@@ -582,29 +637,30 @@ with tab_fav:
     with SessionLocal() as db:
         _folders = [f.name for f in list_folders(db, OWNER)]
         _alerts = check_alerts(db, owner=OWNER)
-    _folder = st.segmented_control("Pasta", ["Todas"] + _folders, default="Todas", key="fav_filter", label_visibility="collapsed") or "Todas"
+    _folder = st.segmented_control(t("Pasta"), ["*"] + _folders, default="*", key="fav_filter", label_visibility="collapsed",
+                                   format_func=lambda f: t("Todas") if f == "*" else f) or "*"
     with SessionLocal() as db:
-        _favs = list_favorites(db, None if _folder == "Todas" else _folder, owner=OWNER)
+        _favs = list_favorites(db, None if _folder == "*" else _folder, owner=OWNER)
         _hist = favorite_histories(db, [f.id for f in _favs])
 
     _kind, _msg = st.session_state.pop("fav_msg", (None, None))
     if _msg:
-        (st.success if _kind == "success" else st.error)(_msg)
+        (st.success if _kind == "success" else st.error)(t_dyn(_msg))
 
-    if st.button("🔄 Atualizar preços agora", key="refresh_favs"):
-        with st.spinner("A abrir a página de cada favorito..."):
+    if st.button(t("🔄 Atualizar preços agora"), key="refresh_favs"):
+        with st.spinner(t("A abrir a página de cada favorito...")):
             with SessionLocal() as _db:
                 _r = refresh_favorites(_db, owner=OWNER)
-        st.success(f"{_r['checked']} verificados · {_r['recorded']} preços novos · {len(_r['errors'])} sem leitura")
+        st.success(t("{a} verificados · {b} preços novos · {c} sem leitura", a=_r["checked"], b=_r["recorded"], c=len(_r["errors"])))
         for _u, _why in list(_r["errors"].items())[:5]:
             st.caption(f"⚠️ {_u}: {_why}")
         if _r["recorded"]:
             st.rerun()
 
     if _alerts:
-        st.markdown("#### Alertas")
+        st.markdown("#### " + t("Alertas"))
         for a in _alerts:
-            line = f"**{a.title[:70].strip()}** ({a.store}): {a.message}"
+            line = f"**{a.title[:70].strip()}** ({a.store}): {t_dyn(a.message)}"
             if a.kind == "suspicious_promo":
                 st.warning("⚠️ " + line)
             elif a.kind == "target_reached":
@@ -613,8 +669,8 @@ with tab_fav:
                 st.success("📉 " + line)
 
     if not _favs:
-        st.info("Ainda não tens favoritos nesta pasta. Nos resultados, marca «Comparar ou guardar» num artigo e escolhe "
-                "«Guardar nos favoritos»: passas a ver o histórico do preço e recebes um aviso quando chegar ao teu alvo.")
+        st.info(t("Ainda não tens favoritos nesta pasta. Nos resultados, marca «Comparar ou guardar» num artigo e escolhe "
+                  "«Guardar nos favoritos»: passas a ver o histórico do preço e recebes um aviso quando chegar ao teu alvo."))
     else:
         st.markdown(ui.fav_summary_html(len(_favs), sum(f.last_price or 0 for f in _favs), sum(1 for f in _favs if f.below_target)),
                     unsafe_allow_html=True)
@@ -622,13 +678,13 @@ with tab_fav:
             for col, f in zip(st.columns(4), _favs[start:start + 4]):
                 with col, st.container(key=f"card-fav-{f.id}"):
                     st.markdown(ui.fav_card_html(f.model_dump(), _hist.get(f.id)), unsafe_allow_html=True)
-                    with st.popover("Gerir", width="stretch"):
-                        st.number_input("Preço-alvo (€, 0 = sem alvo)", min_value=0.0, value=float(f.target_price or 0.0), step=5.0,
+                    with st.popover(t("Gerir"), width="stretch"):
+                        st.number_input(t("Preço-alvo (€, 0 = sem alvo)"), min_value=0.0, value=float(f.target_price or 0.0), step=5.0,
                                         key=f"t-{f.id}")
-                        st.button("Guardar alvo", key=f"ts-{f.id}", on_click=_set_target, args=(f.id,), width="stretch")
-                        st.button("Remover dos favoritos", key=f"rm-{f.id}", on_click=_remove_fav, args=(f.id,), width="stretch")
-        st.caption("O preço atualiza-se quando voltas a pesquisar o artigo ou ao carregar em «Atualizar preços agora». "
-                   "É o preço do artigo, sem portes.")
+                        st.button(t("Guardar alvo"), key=f"ts-{f.id}", on_click=_set_target, args=(f.id,), width="stretch")
+                        st.button(t("Remover dos favoritos"), key=f"rm-{f.id}", on_click=_remove_fav, args=(f.id,), width="stretch")
+        st.caption(t("O preço atualiza-se quando voltas a pesquisar o artigo ou ao carregar em «Atualizar preços agora». "
+                     "É o preço do artigo, sem portes."))
 
 # ---------- Estado das lojas (barra lateral), com o resultado da última pesquisa ----------
 _last = st.session_state.get("search") or {}
@@ -636,7 +692,7 @@ _counts: dict[str, int] = {}
 for _r in _last.get("results", []):
     _counts[_r.store] = _counts.get(_r.store, 0) + 1
 with store_box:
-    with st.expander(f"Lojas disponíveis ({len(STORES)})"):
-        st.dataframe(pd.DataFrame(store_overview(STORES, excluded, _counts, _last.get("errors"), NO_RESULTS)), hide_index=True)
+    with st.expander(t("Lojas disponíveis ({n})", n=len(STORES))):
+        st.dataframe(ui.store_frame(store_overview(STORES, excluded, _counts, _last.get("errors"), NO_RESULTS)), hide_index=True)
 
 st.markdown(ui.footer_html(settings.site_base_url, settings.operator_name, settings.contact_email), unsafe_allow_html=True)

@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
+from backend.i18n import money, t
 from backend.schemas.ranking import RankedProduct
 
 MIN_ITEMS = 2
@@ -18,14 +19,14 @@ class Comparison:
 
 
 def _fmt_money(v: float) -> str:
-    return f"{v:.2f} €"
+    return money(v)
 
 
 def compare(items: list[RankedProduct]) -> Comparison:
     if len(items) < MIN_ITEMS:
-        raise ValueError(f"Escolhe pelo menos {MIN_ITEMS} artigos para comparar.")
+        raise ValueError(t("Escolhe pelo menos {n} artigos para comparar.", n=MIN_ITEMS))
     if len(items) > MAX_ITEMS:
-        raise ValueError(f"Máximo de {MAX_ITEMS} artigos por comparação.")
+        raise ValueError(t("Máximo de {n} artigos por comparação.", n=MAX_ITEMS))
 
     rows = [
         {
@@ -52,21 +53,20 @@ def compare(items: list[RankedProduct]) -> Comparison:
 
     notes: list[str] = []
     if any(i.shipping is None for i in items):
-        notes.append("Há opções com portes desconhecidos: o total pode estar subestimado.")
+        notes.append(t("Há opções com portes desconhecidos: o total pode estar subestimado."))
     conditions = {i.product.condition for i in items}
     if len(conditions) > 1:
-        notes.append("Estados diferentes (" + ", ".join(sorted(conditions)) + "): o preço não é diretamente comparável.")
+        notes.append(t("Estados diferentes ({estados}): o preço não é diretamente comparável.", estados=", ".join(sorted(conditions))))
     if any(i.warnings for i in items):
-        notes.append("Algumas opções têm avisos; vê a coluna Avisos.")
+        notes.append(t("Algumas opções têm avisos; vê a coluna Avisos."))
 
     c, b = items[cheapest], items[best]
     c_name, b_name = (c.product.store or "").replace("_", " ").title(), (b.product.store or "").replace("_", " ").title()
     if cheapest == best:
-        verdict = (f"{c_name} ganha nas duas frentes: é a mais barata ({_fmt_money(c.total_cost)}) "
-                   f"e a de melhor valor (score {c.score:.0f}).")
+        verdict = t("{loja} ganha nas duas frentes: é a mais barata ({preco}) e a de melhor valor (score {score}).",
+                    loja=c_name, preco=_fmt_money(c.total_cost), score=f"{c.score:.0f}")
     else:
         diff = b.total_cost - c.total_cost
-        verdict = (f"Mais barata: {c_name} ({_fmt_money(c.total_cost)}). "
-                   f"Melhor valor: {b_name} (score {b.score:.0f}), "
-                   f"por mais {_fmt_money(diff)}.")
+        verdict = t("Mais barata: {a} ({pa}). Melhor valor: {b} (score {s}), por mais {d}.",
+                    a=c_name, pa=_fmt_money(c.total_cost), b=b_name, s=f"{b.score:.0f}", d=_fmt_money(diff))
     return Comparison(rows=rows, cheapest=cheapest, best_score=best, verdict=verdict, notes=notes)

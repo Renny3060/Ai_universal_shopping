@@ -29,9 +29,9 @@ _CUR = r"(?:€|eur(?:os)?\b)"
 _RANGE = re.compile(rf"\bentre\s+{_NUM}\s*{_CUR}?\s*(?:e|a)\s+{_NUM}\s*{_CUR}?", re.I)
 _RANGE2 = re.compile(rf"\bde\s+{_NUM}\s*{_CUR}?\s+a\s+{_NUM}\s*{_CUR}", re.I)
 _MIN = re.compile(
-    rf"\b(?:a partir de|m[ií]nimo(?:\s+de)?|mais de|acima de|superior a)\s+{_NUM}\s*{_CUR}", re.I)
+    rf"\b(?:a partir de|m[ií]nimo(?:\s+de)?|mais de|acima de|superior a|more than|at least|minimum|over|above|m[aá]s de|al menos|desde)\s+{_NUM}\s*{_CUR}", re.I)
 _MAX_KW = re.compile(
-    r"\b(?:até|ate|máximo|maximo|máx|max|por menos de|menos de|abaixo de|no máximo)\.?\s*(?:de\s+)?"
+    r"\b(?:até|ate|máximo|maximo|máx|max|por menos de|menos de|abaixo de|no máximo|up to|under|below|less than|at most|maximum|no more than|hasta|como m[aá]ximo)\.?\s*(?:de\s+)?"
     + _NUM + r"(?!\d)\s*(?:€|eur(?:os)?\b)?(?!\s*(?:gb|go|tb|hz|pol|polegadas|\"|mah))", re.I)
 _MAX_CUR = re.compile(r"(?<![\d.,])" + _NUM + r"\s*" + _CUR, re.I)
 
@@ -57,14 +57,14 @@ _GPU = re.compile(
 # ---------- estado ----------
 _NOT_USED = re.compile(
     r"\b(?:sem\s+usados?|n[ãa]o\s+(?:quero\s+)?usados?|nada\s+de\s+usados?|exceto\s+usados?)\b", re.I)
-_NEW = re.compile(r"\b(?:novos?|novas?)\b", re.I)
-_USED = re.compile(r"\b(?:usad[oa]s?|segunda\s+m[ãa]o)\b", re.I)
+_NEW = re.compile(r"\b(?:novos?|novas?|brand[- ]new|nuevos?|nuevas?)\b", re.I)
+_USED = re.compile(r"\b(?:usad[oa]s?|segunda\s+m[ãa]o|used|second[- ]hand|pre[- ]owned|segunda\s+mano)\b", re.I)
 _REFURB = re.compile(r"\b(?:recondicionad[oa]s?|reacondicionad[oa]s?|refurbished|renewed)\b", re.I)
 
 # ---------- preferências (não obrigatórias) ----------
 _SOFT = re.compile(
     r"\b(?:de\s+prefer[êe]ncia|preferencialmente|se\s+poss[íi]vel|idealmente|se\s+houver|seria\s+bom|"
-    r"gostava\s+(?:que|de\s+ter)|nice\s+to\s+have)\b", re.I)
+    r"gostava\s+(?:que|de\s+ter)|nice\s+to\s+have|preferably|if\s+possible|ideally|si\s+es\s+posible)\b", re.I)
 
 _COLORS = {"preto", "preta", "pretos", "pretas", "branco", "branca", "azul", "vermelho", "vermelha",
            "verde", "cinzento", "cinza", "rosa", "dourado", "dourada", "prateado", "prateada",
@@ -74,7 +74,8 @@ _COLORS = {"preto", "preta", "pretos", "pretas", "branco", "branca", "azul", "ve
 _HEAD_END = re.compile(r"[,;]|\b(?:com|que|para|sem|equipado|onde|cujo|cuja)\b", re.I)
 _FILLERS = {"quero", "queria", "procuro", "preciso", "gostava", "gostaria", "comprar", "encontrar",
             "de", "da", "do", "um", "uma", "uns", "umas", "o", "a", "os", "as", "estou", "à", "procura",
-            "ando", "eu", "me", "mim", "algo", "bom", "boa", "e", "ou", "em", "na", "no", "ver"}
+            "ando", "eu", "me", "mim", "algo", "bom", "boa", "e", "ou", "em", "na", "no", "ver",
+            "want", "looking", "buy", "need", "an", "the", "for", "i", "i'm", "busco", "quiero", "necesito", "un", "el", "la", "los", "las", "unos", "unas"}
 _TRAIL_FILLERS = {"de", "da", "do", "e", "ou", "um", "uma", "com", "para", "que", "em"}
 # Etiquetas de requisitos que não fazem parte do nome do artigo (a não ser que sejam tudo o que há).
 _LABELS = {"ram", "vram", "ssd", "nvme", "hdd", "disco", "armazenamento", "memória", "memoria", "duro"}

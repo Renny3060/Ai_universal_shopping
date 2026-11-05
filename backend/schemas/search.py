@@ -38,6 +38,7 @@ class UserContext(BaseModel):
     regions: list[str] = Field(default_factory=list)          # vazio = todas as regiões de lojas
     max_delivery_days: Optional[int] = None
     min_warranty_months: Optional[int] = None
+    language: str = ""                                         # preferência de língua do perfil ("" = a do browser)
 
 
 class EnrichedQuery(BaseModel):

@@ -24,6 +24,7 @@ class ProfilePrefs(BaseModel):
     min_warranty_months: Optional[int] = None
     default_max_budget: Optional[float] = None
     email_alerts: bool = False                # opt-in explícito: só se recebe email se o utilizador o ativar
+    language: str = ""                        # "" = a do browser; pt, en ou es
 
     @field_validator("regions")
     @classmethod
@@ -42,6 +43,14 @@ class ProfilePrefs(BaseModel):
         if bad:
             raise ValueError(f"Estado inválido: {', '.join(bad)}.")
         return out
+
+    @field_validator("language")
+    @classmethod
+    def _language(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        if v not in ("", "pt", "en", "es"):
+            raise ValueError("Língua: pt, en ou es (ou vazio = a do browser).")
+        return v
 
     @field_validator("max_delivery_days", "min_warranty_months")
     @classmethod

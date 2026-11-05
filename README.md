@@ -491,3 +491,15 @@ Testes: `pytest -m "not slow"` (rápidos) e `pytest` (inclui a app inteira em ca
 - **`parar.bat`** para tudo (só os processos deste projeto).
 - **Logótipo**: `python -m scripts.make_logo` gera o SVG, os PNG e o `.ico` (em `frontend/static/brand/` e `site/src/assets/`); é o único sítio onde o desenho está definido.
 - Na internet o endereço é o teu domínio (`DOMAIN` em `.env.production`, ver `DEPLOY.md`).
+
+## País, língua e moeda
+
+- No menu lateral escolhes a **língua** (Português, English, Español; por defeito a do browser) e, em *Editar perfil*, o **país** e a **moeda** (ou «Automática»: a do país). Ficam guardados no perfil de cada conta.
+- Todos os cálculos continuam em EUR; só a **apresentação** converte (taxas do BCE, cartões, tabelas, filtros e comparação). Os preços-alvo dos favoritos e o ficheiro CSV continuam em euros.
+- Os pedidos também se escrevem em inglês e espanhol («gaming laptop under 1200 €», «iphone usado hasta 400 €»).
+- Os textos traduzíveis estão em `backend/locales/` (`en.py`, `es.py`, e `patterns.py` para as mensagens geradas pelo backend). Uma frase sem tradução aparece em português. `python -m scripts.extract_msgids` lista os textos e o teste `tests/test_i18n.py` impede que falte alguma.
+- Ainda em português: as páginas legais e a landing do site público (precisam de revisão jurídica por língua) e alguns avisos raros gerados pelo backend sem modelo.
+
+## Vários utilizadores ao mesmo tempo
+
+Medido com browsers reais: 10 sessões a abrir ao mesmo tempo carregam em ~7 s, 30 em ~27 s (máquina de teste partilhada com os próprios browsers). O Streamlit corre num só processo: para centenas de utilizadores põe várias réplicas atrás do Caddy. Escritas na base de dados SQLite: ~26/s com 40 contas a escrever em simultâneo (suficiente para uso normal; acima disso, PostgreSQL).

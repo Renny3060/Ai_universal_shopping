@@ -116,3 +116,44 @@ def test_cada_conta_tem_o_seu_perfil_na_base_de_dados(db_file):
 def test_rodape_legal_na_app_autenticada(db_file):
     r = run_app(db_file, test_user_email=ANA, **PROD)
     assert "termos.html" in r["markdown"] and "cookies.html" in r["markdown"] and "mailto:ana@exemplo.pt" in r["markdown"]
+
+
+# ---------- língua, país e moeda ----------
+def test_a_app_muda_de_lingua(db_file):
+    pt = run_app(db_file, test_lang="pt")
+    en = run_app(db_file, test_lang="en")
+    es = run_app(db_file, test_lang="es")
+    assert pt["tabs"] == ["Pesquisar", "Maiores lojas", "Favoritos"] and pt["headers"] == ["Perfil"]
+    assert en["tabs"] == ["Search", "Top stores", "Favourites"] and en["headers"] == ["Profile"] and "Language" in en["sidebar_selectboxes"]
+    assert es["tabs"] == ["Buscar", "Mayores tiendas", "Favoritos"] and "Idioma" in es["sidebar_selectboxes"]
+    for r in (pt, en, es):
+        assert r["exceptions"] == [], r["exceptions"]
+    assert "Compra ao preço certo" in pt["markdown"] and "Buy at the right price" in en["markdown"] and "Compra al precio justo" in es["markdown"]
+
+
+def test_a_lingua_vem_do_browser_quando_nao_ha_escolha(db_file):
+    r = run_app(db_file)                                  # sem TEST_LANG: sem browser real, cai para português
+    assert r["tabs"][0] == "Pesquisar"
+
+
+def test_ecra_de_entrada_traduzido(db_file):
+    en = run_app(db_file, test_lang="en", **PROD)
+    assert any("Sign in" in b for b in en["buttons"]) and en["exceptions"] == [] and "Privacy" in en["markdown"] and "Terms of use" in en["markdown"]
+    es = run_app(db_file, test_lang="es", **PROD)
+    assert any("Entrar" in b for b in es["buttons"]) and "Privacidad" in es["markdown"]
+
+
+def test_pais_e_moeda_do_perfil_aparecem_na_barra_lateral(db_file):
+    r = run_app(db_file, test_lang="en", test_user_email=ANA, test_country="US", test_currency="USD", **PROD)
+    assert r["exceptions"] == []
+    assert any("United States" in c for c in r["sidebar_captions"] + [r["sidebar_markdown"]]) or "United States" in r["page_text"]
+    assert "USD" in r["page_text"] or "USD" in r["sidebar_markdown"]
+    pt = run_app(db_file, test_lang="pt", test_user_email=ANA, test_country="US", test_currency="USD", **PROD)
+    assert "Estados Unidos" in pt["page_text"] or "Estados Unidos" in pt["sidebar_markdown"]
+    assert pt["exceptions"] == []
+
+
+def test_favoritos_na_moeda_do_perfil(db_file):
+    """A Ana tem um favorito a 50 €: em dólares o cartão mostra o valor convertido, não os euros."""
+    r = run_app(db_file, test_lang="en", test_user_email=ANA, test_country="US", test_currency="USD", **PROD)
+    assert "$" in r["markdown"] and "SSD Secreto da Ana" in r["markdown"]

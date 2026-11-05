@@ -26,7 +26,17 @@ def main() -> None:
     email = os.environ.get("TEST_USER_EMAIL") or None
     verified = os.environ.get("TEST_USER_VERIFIED", "1") == "1"
     st.user = FakeUser(email, verified)                      # o script da app vê este utilizador
+    if os.environ.get("TEST_CURRENCY") or os.environ.get("TEST_COUNTRY"):       # perfil do dono "local" na base de dados temporária
+        from backend.db.database import SessionLocal
+        from backend.db.init_db import ensure_schema
+        from backend.services.profile import update_profile
+        ensure_schema()
+        changes = {k: os.environ[f"TEST_{k.upper()}"] for k in ("currency", "country") if os.environ.get(f"TEST_{k.upper()}")}
+        with SessionLocal() as db:
+            update_profile(db, owner=os.environ.get("TEST_USER_EMAIL") or "local", **changes)
     at = AppTest.from_file(str(ROOT / "frontend" / "app.py"), default_timeout=90)
+    if os.environ.get("TEST_LANG"):
+        at.session_state["ui_lang"] = os.environ["TEST_LANG"]
     at.run()
     out = {
         "exceptions": [e.value for e in at.exception],
@@ -37,6 +47,9 @@ def main() -> None:
         "sidebar_markdown": " ".join(m.value for m in at.sidebar.markdown),
         "sidebar_captions": [c.value for c in at.sidebar.caption],
         "markdown": " ".join(m.value for m in at.markdown),
+        "sidebar_selectboxes": [b.label for b in at.sidebar.selectbox],
+        "headers": [h.value for h in at.sidebar.header],
+        "page_text": " ".join([m.value for m in at.markdown] + [c.value for c in at.caption] + [m.value for m in at.sidebar.markdown]),
     }
     print("RESULT:" + json.dumps(out, ensure_ascii=False))
 
