@@ -1,0 +1,59 @@
+name: Testes e imagem
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependências
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Testes (inclui a app inteira em cada modo)
+        run: python -m pytest -q
+
+  imagem:
+    # Verifica o que não se consegue testar sem Docker: que a imagem constrói e que o Compose é válido.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: testes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir a imagem
+        run: docker build -t universal-shopping:ci .
+
+      - name: O utilizador do contentor não é root
+        run: |
+          test "$(docker run --rm --entrypoint id universal-shopping:ci -u)" != "0"
+
+      - name: O Chromium arranca dentro do contentor
+        run: |
+          docker run --rm --shm-size=1g --entrypoint python universal-shopping:ci -c "
+          from playwright.sync_api import sync_playwright
+          from backend.agents.group2_search.browser import _launch_args
+          with sync_playwright() as p:
+              b = p.chromium.launch(args=_launch_args()); pg = b.new_page(); pg.set_content('<p>ok</p>')
+              assert pg.inner_text('p') == 'ok'; b.close()
+          print('chromium ok')"
+
+      - name: Validar o Compose
+        run: |
+          cp .env.production.example .env.production
+          cp .streamlit/secrets.toml.example secrets.toml
+          docker compose --env-file .env.production config -q

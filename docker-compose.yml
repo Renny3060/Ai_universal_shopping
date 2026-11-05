@@ -1,0 +1,94 @@
+# Produção num servidor único: HTTPS automático (Caddy) -> interface (Streamlit). A app nunca é exposta diretamente à internet.
+#   1. cp .env.production.example .env.production   (e preenche-o)
+#   2. cp .streamlit/secrets.toml.example secrets.toml   (credenciais do login; ver DEPLOY.md)
+#   3. docker compose --env-file .env.production up -d --build
+#      (--env-file é necessário: o Compose só lê o ficheiro .env para ${DOMAIN}, não o .env.production)
+# Só o Caddy publica portas (80 e 443). A API não está incluída: não é para utilizadores finais (ver DEPLOY.md).
+
+x-app-common: &app-common
+  build: .
+  image: universal-shopping:latest
+  restart: unless-stopped
+  env_file: .env.production
+  environment:
+    ENVIRONMENT: production
+    AUTH_REQUIRED: "true"
+    DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/shopping.db}
+  volumes:
+    - appdata:/app/data
+    - sitedist:/app/site/dist
+    - ./secrets.toml:/app/.streamlit/secrets.toml:ro
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /tmp
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  app:
+    <<: *app-common
+    expose:
+      - "8501"
+    shm_size: "1gb"            # o Chromium precisa de memória partilhada; sem isto bloqueia em páginas pesadas
+    mem_limit: 2g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/app/_stcore/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 90s
+
+  alerts:                      # atualiza preços dos favoritos e envia os emails de quem os ativou
+    <<: *app-common
+    entrypoint: ["python", "-m", "scripts.run_alerts", "--every", "60"]
+    healthcheck:
+      disable: true            # o HEALTHCHECK da imagem é do Streamlit: aqui não há interface
+    mem_limit: 1g
+    shm_size: "512mb"
+    depends_on:
+      app:
+        condition: service_healthy
+
+  backup:                      # cópia diária da base de dados (guarda 14); descarrega-as para outra máquina (DEPLOY.md)
+    <<: *app-common
+    entrypoint: ["sh", "-c", "while true; do python -m scripts.backup --keep 14; sleep 86400; done"]
+    healthcheck:
+      disable: true
+    mem_limit: 256m
+    depends_on:
+      app:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:?Define DOMAIN no .env (por exemplo exemplo.pt)}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - sitedist:/srv/site:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  appdata:
+  sitedist:
+  caddy_data:
+  caddy_config:

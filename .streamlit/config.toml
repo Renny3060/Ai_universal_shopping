@@ -1,0 +1,23 @@
+[theme.light]
+primaryColor = "#2B50FF"
+backgroundColor = "#F3F5FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0E1A3A"
+font = "sans serif"
+
+[theme.dark]
+primaryColor = "#6F8CFF"
+backgroundColor = "#0A1224"
+secondaryBackgroundColor = "#121D36"
+textColor = "#E8EDF9"
+font = "sans serif"
+
+[server]
+enableXsrfProtection = true
+enableStaticServing = true      # serve frontend/static (letras próprias, sem Google Fonts)
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

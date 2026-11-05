@@ -1,0 +1,45 @@
+# Caddy: HTTPS automático (Let's Encrypt), páginas estáticas em / e a app em /app.
+# DOMAIN vem do .env (ex.: exemplo.pt). Os registos de acesso não incluem o conteúdo dos pedidos.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	# Endpoints internos do Streamlit que não devem ser públicos (métricas: número de sessões, versões, etc.).
+	@interno path /app/_stcore/metrics /app/_stcore/metrics/*
+	handle @interno {
+		respond 404
+	}
+
+	# A interface Streamlit (websocket incluído; o Caddy trata-o sozinho).
+	handle /app* {
+		reverse_proxy app:8501 {
+			flush_interval -1
+		}
+	}
+
+	# Páginas públicas: início e páginas legais, geradas por scripts/build_site.py.
+	handle {
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		root * /srv/site
+		try_files {path} {path}.html
+		file_server
+	}
+
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

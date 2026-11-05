@@ -2,7 +2,7 @@
 
 Agregador de compras **100% local** (Python + Ollama), para uso pessoal, que pesquisa o mesmo artigo em várias lojas online, limpa e valida os resultados, calcula o custo real e ordena por valor. Pensado para poder escalar mais tarde para SaaS ou afiliados.
 
-> **Estado:** projeto pessoal em desenvolvimento, não é um produto acabado. Interface em Streamlit e script de linha de comandos funcionais; a API FastAPI ainda não está implementada.
+> **Estado:** projeto pessoal em desenvolvimento, não é um produto acabado. Interface em Streamlit, script de linha de comandos e API FastAPI (`uvicorn backend.main:app`, documentação em `/docs`).
 
 ---
 
@@ -49,8 +49,8 @@ Agregador de compras **100% local** (Python + Ollama), para uso pessoal, que pes
 |---|---|---|
 | 1 | Histórico de preços | Feito |
 | 2 | Calculadora IVA/IOSS/alfândega | Parcial (PT/EU = 0; extra-UE configurável, não testado com loja real) |
-| 3 | Garantias | Por fazer |
-| 4 | Filtro de vendedores terceiros | Parcial (só Worten) |
+| 3 | Garantias | Feito (mínimo legal estimado e marcado como estimativa; fora da UE fica desconhecida) |
+| 4 | Filtro de vendedores terceiros | Parcial (risco low/medium/high por avaliação, vendedor externo ou particular; reputação real só onde a loja a dá) |
 | 5 | Cache local | Feito |
 
 ---
@@ -172,12 +172,13 @@ universal_ai_shopping/
 ├── .env.example, .gitignore, requirements.txt, LICENSE, README.md, conftest.py
 ├── data/                         stores_auto.json (versionado); o resto é gerado em runtime
 ├── backend/
-│   ├── config.py, main.py        (main.py ainda vazio)
-│   ├── api/                      favorites.py, profile.py, search.py  (vazios, FastAPI por fazer)
+│   ├── config.py, main.py        main.py = app FastAPI
+│   ├── api/                      profile, favorites, search (+ /compare), stores, security
 │   ├── db/                       database.py, models.py, init_db.py
 │   ├── schemas/                  search.py, product.py, ranking.py
 │   ├── services/                 cache, price_tracker, tax_calculator, url_safety, favorites, alerts,
-│   │                             store_health, store_overview  (vendor_filter, warranty: vazios)
+│   │                             store_health, store_overview, profile, regions, warranty, delivery,
+│   │                             vendor_filter, site_security, search_service
 │   ├── utils/                    parsing, query_cleaning, text_normalize, brands
 │   └── agents/
 │       ├── llm.py, crew.py       (crew.py vazio, reservado; CrewAI não é usado)
@@ -189,9 +190,10 @@ universal_ai_shopping/
 │       ├── group3_logic/         categories, category_llm, fast_category, financial_agent,
 │       │                         validator_agent, scoring_agent, spec_check, dedupe, sellers,
 │       │                         outliers, vertical_rules, book_rules, relevance_rules,
-│       │                         request_filters, near_misses, pipeline
-│       └── group4_output/        (vazio)
+│       │                         request_filters, near_misses, enrichment, pipeline
+│       └── group4_output/        filters, compare, ui_formatter
 ├── frontend/app.py               Interface Streamlit
+├── catalog/lojas_extra.txt       Lojas candidatas (não verificadas) por país; ver 'Catálogo de lojas'
 ├── scripts/                      Pesquisa, diagnóstico e descoberta de lojas (secção 13)
 └── tests/                        Suite pytest
 ```
@@ -307,7 +309,7 @@ Inicializar: `python -m backend.db.init_db`. Migração do campo de portes: `pyt
 python -m pytest tests -q
 ```
 
-A suite tem **314 testes em 59 ficheiros** (`tests/test_*.py`). Não precisam de Ollama, de browser nem de rede. O `conftest.py` desliga o LLM nas categorias para os testes serem determinísticos.
+A suite tem **508 testes em 72 ficheiros** (`tests/test_*.py`). Não precisam de Ollama nem de rede (só `test_browser_pool.py` usa o Chromium local, contra um servidor local, e salta se não existir). O `conftest.py` desliga o LLM nas categorias para os testes serem determinísticos.
 
 Estado geral do ambiente: `python -m scripts.diagnostico`.
 
@@ -364,7 +366,10 @@ Para medir tempos reais, usar sempre termos novos (a cache de categorias esconde
 - Títulos fora dos 60 mais baratos usam as regras antigas de categoria.
 - O LLM de 8B erra em casos ambíguos e é enganado por alguns títulos.
 - Pedidos muito específicos podem dar 0 resultados (a lista "quase cumprem" ajuda).
-- **Problema aberto:** artigos de substituição baratos da AliExpress (ex.: ventoinha "rtx4070" a 12,65 €) podem chegar ao topo quando há poucos resultados.
+- Peças de substituição: corrigido com léxico de peças e preço atípico a partir de 5 resultados (`SMALL_RATIO` 20% da mediana); pode haver peças com títulos sem os marcadores conhecidos.
+- Garantia e prazo são **estimativas** por região/rota quando a loja não os indica (marcados no resultado).
+- O número de lojas ativas depende do que `scripts.activate_catalog` conseguiu ligar (ver `data/catalog_status.json`); muitas grandes lojas (Amazon, Walmart, Best Buy...) bloqueiam scraping.
+- Compra dentro da app: não existe (por decisão: pagamentos e 2FA); a app verifica o site e redireciona.
 - **Worten:** pode devolver artigos "indisponíveis online" e preços com cupão, repetidos por vendedor.
 - Lojas intermitentes: Worten, Império Multimédia, Assismática (tempo esgotado).
 - JSON-LD não é universal; Cloudflare/DataDome/CAPTCHA bloqueiam cerca de 18% das lojas candidatas.
@@ -375,7 +380,6 @@ Para medir tempos reais, usar sempre termos novos (a cache de categorias esconde
 ## 16. Roadmap
 
 **Curto prazo**
-1. Corrigir peças de substituição a ganhar o ranking (léxico de peças e/ou preço atípico com menos itens).
 2. Correr a suite completa depois da atualização 28 e confirmar commits.
 3. Worten: tratar artigos indisponíveis, cupão e duplicados por vendedor.
 4. Reduzir o tempo do Grupo 1 + lojas (esperas, retries, lojas lentas).
@@ -406,3 +410,77 @@ Para medir tempos reais, usar sempre termos novos (a cache de categorias esconde
 ## 18. Aviso legal
 
 Uso pessoal. O scraping pode violar os termos de utilização de algumas lojas: o projeto usa pausas, retries moderados e cache para reduzir carga, e não contorna CAPTCHAs. Os preços e a disponibilidade mostrados podem estar desatualizados ou incorretos; confirmar sempre na página da loja antes de comprar.
+
+---
+
+## Desempenho, leitura universal de lojas e agentes
+
+**Tempo de resposta.** Medido com as mesmas 8 lojas e sem cache: **41,7 s → 14,8 s (2,8x)**, com mais resultados.
+O que mudou:
+- Um conjunto fixo de browsers reutilizados (antes: um Chromium novo por página). Sem descarregar imagens, vídeo nem tipos de letra.
+- Espera adaptativa em vez de esperas fixas (antes ≈ 8 s por página mesmo com a página pronta). Cortesia só entre pedidos ao **mesmo** domínio.
+- **HTTP primeiro**, browser só se falhar (`http_fetch.py`); `services/fetch_mode.py` lembra por loja qual via funciona (volta a testar ao fim de 7 dias). `"fetch": "browser"` ou `"http"` na loja força uma via.
+- Um só parse do HTML para os 3 extratores (cascata de 4,5 MB: 4 s → 1,2 s).
+- Progresso ao vivo por loja na interface; limite de 30 lojas por pesquisa (as de melhor prioridade), configurável (`MAX_STORES`).
+
+**Ler qualquer loja sem configuração.** Uma loja só precisa de `search_url` + `base_url`. O scraper tenta, por ordem: JSON-LD → JSON embebido (`__NEXT_DATA__`, `window.__STATE__`) → deteção heurística dos cartões (guarda os seletores em `data/stores_learned.json`). Para descobrir *como pesquisar* (`search_discovery.py`): schema.org `SearchAction` → OpenSearch → formulário GET → padrões comuns (`/search?q=`, `/?s=`, ...), sempre validado por uma pesquisa real que devolva produtos com o termo. O método antigo (escrever na caixa) acertava 1 em 24; este acerta ~11% só por HTTP.
+
+**Moedas.** Lojas fora da zona euro são convertidas para EUR com as taxas do BCE (`services/currency.py`, renovadas a cada 24 h; sem rede usa a última guardada ou taxas aproximadas). Moeda sem taxa: o artigo é descartado, nunca aparece com preço errado. O preço original fica em `original_price`/`original_currency`.
+
+**Agentes completados.**
+| Agente | O que faz agora |
+|---|---|
+| 10 Envio | `product_page.py` + `refine.py`: lê portes e prazo reais na página do produto (JSON-LD, meta, frases explícitas) e recalcula o total |
+| 11 Anti-bloqueio | Identidade coerente: só Chrome/Edge, `sec-ch-ua` e língua conforme o país da loja. **Não** vence Cloudflare/captcha nem tenta |
+| 12 Stock | Confirma disponibilidade na página do produto (botão "Verificar stock, portes e prazo reais dos 10 primeiros") |
+| 17 Alertas | `price_refresh.py` + `scripts/run_alerts.py [--every N]`: atualiza o preço real dos favoritos e dispara os alertas |
+
+**Ativar lojas do catálogo em massa.**
+```
+python -m scripts.build_candidates                       # catalog/lojas_extra.txt -> data/lojas_candidatas_extra.csv
+python -m scripts.activate_catalog --workers 32          # fase 1: HTTP, em paralelo; retomável
+python -m scripts.activate_catalog --retry bloqueada,sem_pesquisa --apis-only   # repete só com conectores de plataforma (HTTP)
+python -m scripts.activate_catalog --retry inacessivel --workers 8                # ligações que falharam por rede/SSL
+```
+Escreve `data/stores_probed.json` (lojas ativas, entram em `STORES` no arranque) e `data/catalog_status.json` (estado de todas as testadas). Estados: `ativa`, `bloqueada` (recusa clientes automáticos), `sem_pesquisa`, `inacessivel`, `moeda_desconhecida`. Lojas que não deu para ler aparecem na interface com ligação direta para pesquisar no site.
+
+**API.** `uvicorn backend.main:app --reload`, documentação em `/docs`. Rotas: `/profile`, `/stores` (+ `/stores/probe`, `/stores/catalog/status`), `/search`, `/compare`, `/refine`, `/favorites` (+ `/favorites/refresh`), `/security/check`, `/security/pre-order`.
+
+**Segurança.** `site_security.py` verifica endereço, listas de bloqueio (`data/blocked_domains.txt`), DNS, TLS e redirecionamentos antes de abrir uma loja ou de encomendar. Todo o pedido HTTP do servidor (incluindo redirecionamentos) recusa endereços internos (SSRF). A sondagem pela API é só HTTP; o browser, sem esse guarda, fica para o script local.
+
+**Limites honestos.** Cerca de 40% das lojas candidatas respondem 403 a clientes automáticos. Isso é uma proteção anti-bot deliberada da loja e **não se tenta contornar** (nem com browser, nem com cabeçalhos): essas lojas ficam marcadas `bloqueada` e na interface têm ligação direta para pesquisares no site. As lojas "sem pesquisa" por HTTP são sobretudo páginas que só mostram produtos com JavaScript; a fase com browser (`--browser`) só faz sentido para lojas que NÃO bloqueiam acesso automatizado e deve ser corrida por ti, conscientemente. Garantia e prazo são estimativas quando a loja não os indica.
+
+**APIs oficiais (a via legítima para lojas que bloqueiam scraping).** `official_apis.py` liga o **eBay** (Browse API: EUA, Reino Unido, Alemanha, Espanha, França, Itália) e a **Best Buy** (Products API). São gratuitas, mas precisam de chave no `.env`:
+```
+EBAY_CLIENT_ID=...        # developer.ebay.com -> Application Keys (Production)
+EBAY_CLIENT_SECRET=...
+BESTBUY_API_KEY=...       # developer.bestbuy.com
+```
+Sem chave estas lojas não aparecem. Com chave, trazem portes, estado do artigo e reputação do vendedor já estruturados (alimentam os Pilares 3 e 4). Para outras lojas grandes, o caminho equivalente são programas de afiliados com feed de produtos (Awin, CJ, Rakuten Advertising); não estão implementados.
+
+**Mais APIs (`public_apis.py`).** Sem chave, sempre ativas (validadas ao vivo): **Steam**, **GOG**, **CheapShark** (ofertas de jogos em várias lojas) e **iTunes/App Store** (aplicações). Com chave gratuita: **Google Shopping** via SerpApi (`SERPAPI_KEY`) ou Serper (`SERPER_KEY`), que devolve ofertas de centenas de lojas num só pedido e é o conector de maior alcance; **Google Books** (`GOOGLE_BOOKS_API_KEY`) e **Etsy** (`ETSY_API_KEY`). Testadas e descartadas: Reverb e Mercado Livre (403 sem credenciais) e Open Food Facts (sem preços). Os planos gratuitos do SerpApi/Serper têm quota mensal limitada e cada pesquisa gasta pedidos (a cache de 60 min ajuda). As ofertas do Google Shopping apontam para lojas diferentes, por isso usam `any_domain` (o domínio do link não é comparado com um só site; HTTPS e as outras regras de segurança continuam).
+
+**Maiores lojas do mundo (`top_sites.py`, separador "Maiores lojas").** `catalog/top100_world.csv` lista **118 grandes lojas** (Amazon em 16 países, Taobao, Tmall, JD, Walmart, eBay, AliExpress, Shopee, Mercado Livre, Rakuten, Flipkart, Coupang, Zalando, IKEA...). Não existe uma lista oficial das maiores: é uma seleção aproximada por volume e tráfego, feita de memória, e o ranking pode não ser exato. Como as maiores são também as que bloqueiam leitura automática, há duas vias legítimas: (1) **ligação direta** que abre a pesquisa na própria loja com o termo já preenchido (para todas); (2) **resultados na app** onde a loja é lida por HTTP/API ou há API oficial/Google Shopping. Os endereços de pesquisa vêm de memória e podem ter mudado. Verificação de DNS: 117 de 118 domínios resolvem (o Qoo10 só com `www`).
+
+---
+
+## Guia de uso local
+
+**Arrancar:** duplo clique em `iniciar.bat` (abre `http://localhost:8502`; a API fica em `http://localhost:8000/docs`). **Parar:** `parar.bat` (só fecha as portas 8502 e 8000 deste projeto). Requisitos uma vez: `python -m venv venv`, `venv\Scripts\pip install -r requirements.txt`, `venv\Scripts\python -m playwright install chromium`. O Ollama é opcional (sem ele a pesquisa funciona só por regras; o painel "Estado do sistema" na barra lateral diz se está ligado).
+
+**O que a interface faz**
+- **Pesquisar:** descreve o artigo (sem limite de texto) ou usa um exemplo/pesquisa recente. Resultados em cartões (ou tabela) com total real, portes, prazo, garantia, risco do vendedor e verificação do link; selos "Mais barato", "Melhor valor", "Mais baixo que registámos" e "X% abaixo da média" (face ao histórico local).
+- **Relevância:** livros, mangás e merchandising passam depois dos produtos que correspondem ao pedido (com aviso "Pode não ser o que pediste").
+- **Bandeja de seleção:** marca 1 artigo para verificar a loja e guardar nos favoritos, ou 2 a 6 para comparar. Fica visível ao percorrer a lista.
+- **Exportar:** CSV para Excel (separador `;`, vírgula decimal; células a começar por `=`, `+`, `-` ou `@` são neutralizadas contra injeção de fórmulas).
+- **Favoritos:** cartões por pasta com total, gráfico de evolução do preço, preço-alvo e alertas; "Atualizar preços agora" lê o preço real de cada página.
+- **Maiores lojas:** 118 grandes lojas com ligação direta à pesquisa.
+- **Estado do sistema:** Ollama, produtos e preços guardados, limpar cache.
+
+**Onde ficam os dados:** tudo neste computador (`data/`: base de dados SQLite, cache, lojas ativas, taxas de câmbio). Nada é enviado para fora, exceto os pedidos às lojas e às APIs que configurares.
+
+## Produção (site na internet)
+
+O projeto inclui o necessário para correr como site público multiutilizador: contas (Google OIDC), dados isolados por utilizador, limites de abuso, cumprimento do robots.txt, RGPD (exportar/apagar dados), páginas legais (modelos), Docker + Caddy (HTTPS), cópias de segurança e CI.
+Guia completo, riscos legais e o que falta validar: **[DEPLOY.md](DEPLOY.md)**. Resumo: `cp .env.production.example .env.production`, `cp .streamlit/secrets.toml.example secrets.toml`, `docker compose --env-file .env.production up -d --build`.
+Testes: `pytest -m "not slow"` (rápidos) e `pytest` (inclui a app inteira em cada modo).

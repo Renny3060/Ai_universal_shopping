@@ -1,0 +1,37 @@
+# Fora da imagem: segredos, dados locais, ambientes e lixo de desenvolvimento.
+.git
+.github
+.gitignore
+.vscode
+.roocoderules
+.env
+.env.*
+!.env.production.example
+.streamlit/secrets.toml
+secrets.toml
+*.pem
+
+venv
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+
+# Dados: só o registo de lojas versionado entra; a base de dados e os backups ficam num volume.
+data/*
+!data/stores_auto.json
+*.db
+*.db-wal
+*.db-shm
+
+# Documentação de desenvolvimento e ficheiros pessoais
+contexto
+codigo_*.txt
+*.docx
+*.zip
+conersa*
+Modelfile
+tests
+site/dist
+iniciar.bat
+parar.bat
