@@ -13,13 +13,20 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# Dono dos dados do utilizador. Em modo local (sem login) é sempre este; em produção é o email verificado da conta.
+LOCAL_OWNER = "local"
+
+
 class UserProfile(Base):
     __tablename__ = "user_profile"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[str] = mapped_column(String(255), default=LOCAL_OWNER, unique=True, index=True)
     name: Mapped[str] = mapped_column(String(100), default="Utilizador")
     country: Mapped[str] = mapped_column(String(2), default="PT")
     currency: Mapped[str] = mapped_column(String(3), default="EUR")
+    postal_code: Mapped[Optional[str]] = mapped_column(String(12), default=None)
+    preferences: Mapped[dict] = mapped_column(JSON, default=dict)   # ver services/profile.py (ProfilePrefs)
     excluded_stores: Mapped[list] = mapped_column(JSON, default=list)
     notification_prefs: Mapped[dict] = mapped_column(JSON, default=dict)
     theme: Mapped[str] = mapped_column(String(10), default="dark")
@@ -84,9 +91,11 @@ class PriceHistory(Base):
 
 class FavoriteFolder(Base):
     __tablename__ = "favorite_folders"
+    __table_args__ = (UniqueConstraint("owner", "name", name="uq_folder_owner_name"),)   # o nome é único POR utilizador
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    owner: Mapped[str] = mapped_column(String(255), default=LOCAL_OWNER, index=True)
+    name: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     favorites: Mapped[list["Favorite"]] = relationship(

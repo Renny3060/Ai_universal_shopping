@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.db.models import Favorite, PriceHistory
+from backend.db.models import Favorite, FavoriteFolder, LOCAL_OWNER, PriceHistory
 
 AlertKind = Literal["target_reached", "price_drop", "suspicious_promo"]
 
@@ -57,16 +57,22 @@ def check_alerts(
     window_days: int = 30,
     tol_pct: float = 2.0,
     now: Optional[datetime] = None,
+    owner: Optional[str] = LOCAL_OWNER,
 ) -> list[Alert]:
     """Alertas sobre os favoritos, a partir do histórico de preços.
 
     O histórico só tem os preços vistos quando pesquisaste o produto, e é o preço do
-    artigo, sem portes. Os resultados são indicativos, não prova de nada."""
+    artigo, sem portes. Os resultados são indicativos, não prova de nada.
+
+    owner: só os favoritos deste dono. None = de todos os donos (só para tarefas de fundo, nunca para um utilizador)."""
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=window_days)
     alerts: list[Alert] = []
 
-    for fav in db.scalars(select(Favorite)):
+    stmt = select(Favorite)
+    if owner is not None:
+        stmt = stmt.join(FavoriteFolder).where(FavoriteFolder.owner == owner)
+    for fav in db.scalars(stmt):
         prod = fav.product
         hist = _history(db, prod.id)
         if not hist:

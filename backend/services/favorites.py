@@ -1,10 +1,10 @@
 from typing import Optional
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.db.models import Favorite, FavoriteFolder, PriceHistory, Product
+from backend.db.models import LOCAL_OWNER, Favorite, FavoriteFolder, PriceHistory, Product
 
 
 class FavoriteError(Exception):
@@ -25,21 +25,37 @@ class FavoriteItem(BaseModel):
     below_target: bool = False             # último preço <= preço-alvo
 
 
-def list_folders(db: Session) -> list[FavoriteFolder]:
-    return list(db.scalars(select(FavoriteFolder).order_by(FavoriteFolder.name)))
+MAX_FOLDERS_PER_OWNER = 50
+MAX_FAVORITES_PER_OWNER = 500
+MAX_FOLDER_NAME = 100
 
 
-def create_folder(db: Session, name: str) -> FavoriteFolder:
-    """Cria a pasta, ou devolve a existente se o nome já existir."""
+def list_folders(db: Session, owner: str = LOCAL_OWNER) -> list[FavoriteFolder]:
+    return list(db.scalars(select(FavoriteFolder).where(FavoriteFolder.owner == owner).order_by(FavoriteFolder.name)))
+
+
+def create_folder(db: Session, name: str, owner: str = LOCAL_OWNER) -> FavoriteFolder:
+    """Cria a pasta deste dono, ou devolve a existente se o nome já existir."""
     name = name.strip()
     if not name:
         raise FavoriteError("O nome da pasta não pode estar vazio.")
-    folder = db.scalars(select(FavoriteFolder).where(FavoriteFolder.name == name)).first()
+    if len(name) > MAX_FOLDER_NAME:
+        raise FavoriteError(f"O nome da pasta pode ter no máximo {MAX_FOLDER_NAME} caracteres.")
+    folder = db.scalars(select(FavoriteFolder).where(FavoriteFolder.owner == owner, FavoriteFolder.name == name)).first()
     if folder is None:
-        folder = FavoriteFolder(name=name)
+        n = db.scalar(select(func.count()).select_from(FavoriteFolder).where(FavoriteFolder.owner == owner)) or 0
+        if n >= MAX_FOLDERS_PER_OWNER:
+            raise FavoriteError(f"Limite de {MAX_FOLDERS_PER_OWNER} pastas atingido.")
+        folder = FavoriteFolder(owner=owner, name=name)
         db.add(folder)
         db.commit()
     return folder
+
+
+def _own_favorite(db: Session, favorite_id: int, owner: str) -> Optional[Favorite]:
+    """O favorito só existe para quem o criou: um id de outra pessoa responde como 'não encontrado'."""
+    fav = db.get(Favorite, favorite_id)
+    return fav if fav is not None and fav.folder.owner == owner else None
 
 
 def add_favorite(
@@ -49,11 +65,14 @@ def add_favorite(
     folder_name: str = "Geral",
     note: Optional[str] = None,
     target_price: Optional[float] = None,
+    owner: str = LOCAL_OWNER,
 ) -> Favorite:
-    """Guarda um produto numa pasta. Se já lá estiver, só atualiza a nota e o preço-alvo
+    """Guarda um produto numa pasta deste dono. Se já lá estiver, só atualiza a nota e o preço-alvo
     que forem indicados. O produto tem de existir na BD (é guardado ao pesquisar)."""
     if target_price is not None and target_price <= 0:
         raise FavoriteError("O preço-alvo tem de ser maior que zero.")
+    if note is not None and len(note) > 1000:
+        raise FavoriteError("A nota pode ter no máximo 1000 caracteres.")
 
     product = db.scalars(
         select(Product).where(Product.store == store, Product.external_id == external_id)
@@ -61,14 +80,18 @@ def add_favorite(
     if product is None:
         raise FavoriteError("Produto não encontrado na base de dados. Pesquisa-o primeiro.")
 
-    folder = create_folder(db, folder_name)
+    folder = create_folder(db, folder_name, owner)
     fav = db.scalars(
         select(Favorite).where(Favorite.folder_id == folder.id, Favorite.product_id == product.id)
     ).first()
 
     if fav is None:
-        fav = Favorite(folder_id=folder.id, product_id=product.id,
-                       note=note, target_price=target_price)
+        total = db.scalar(
+            select(func.count()).select_from(Favorite).join(FavoriteFolder).where(FavoriteFolder.owner == owner)
+        ) or 0
+        if total >= MAX_FAVORITES_PER_OWNER:
+            raise FavoriteError(f"Limite de {MAX_FAVORITES_PER_OWNER} favoritos atingido.")
+        fav = Favorite(folder_id=folder.id, product_id=product.id, note=note, target_price=target_price)
         db.add(fav)
     else:
         if note is not None:
@@ -79,11 +102,11 @@ def add_favorite(
     return fav
 
 
-def set_target_price(db: Session, favorite_id: int, target_price: Optional[float]) -> Favorite:
-    """Define o preço-alvo de um favorito. None limpa o alvo."""
+def set_target_price(db: Session, favorite_id: int, target_price: Optional[float], owner: str = LOCAL_OWNER) -> Favorite:
+    """Define o preço-alvo de um favorito deste dono. None limpa o alvo."""
     if target_price is not None and target_price <= 0:
         raise FavoriteError("O preço-alvo tem de ser maior que zero.")
-    fav = db.get(Favorite, favorite_id)
+    fav = _own_favorite(db, favorite_id, owner)
     if fav is None:
         raise FavoriteError("Favorito não encontrado.")
     fav.target_price = target_price
@@ -91,8 +114,8 @@ def set_target_price(db: Session, favorite_id: int, target_price: Optional[float
     return fav
 
 
-def remove_favorite(db: Session, favorite_id: int) -> bool:
-    fav = db.get(Favorite, favorite_id)
+def remove_favorite(db: Session, favorite_id: int, owner: str = LOCAL_OWNER) -> bool:
+    fav = _own_favorite(db, favorite_id, owner)
     if fav is None:
         return False
     db.delete(fav)
@@ -100,8 +123,8 @@ def remove_favorite(db: Session, favorite_id: int) -> bool:
     return True
 
 
-def list_favorites(db: Session, folder_name: Optional[str] = None) -> list[FavoriteItem]:
-    stmt = select(Favorite).join(FavoriteFolder).order_by(
+def list_favorites(db: Session, folder_name: Optional[str] = None, owner: str = LOCAL_OWNER) -> list[FavoriteItem]:
+    stmt = select(Favorite).join(FavoriteFolder).where(FavoriteFolder.owner == owner).order_by(
         FavoriteFolder.name, Favorite.created_at.desc()
     )
     if folder_name:
@@ -128,3 +151,19 @@ def list_favorites(db: Session, folder_name: Optional[str] = None) -> list[Favor
             last_price=last_price, below_target=below,
         ))
     return items
+
+
+def favorite_histories(db: Session, favorite_ids: list[int]) -> dict[int, list[float]]:
+    """Preços registados de cada favorito, do mais antigo para o mais recente (para o gráfico de cada cartão)."""
+    if not favorite_ids:
+        return {}
+    rows = db.execute(
+        select(Favorite.id, PriceHistory.price)
+        .join(PriceHistory, PriceHistory.product_id == Favorite.product_id)
+        .where(Favorite.id.in_(favorite_ids))
+        .order_by(PriceHistory.recorded_at)
+    ).all()
+    out: dict[int, list[float]] = {}
+    for fid, price in rows:
+        out.setdefault(fid, []).append(price)
+    return out
