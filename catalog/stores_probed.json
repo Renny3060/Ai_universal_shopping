@@ -30,7 +30,9 @@
    "tech"
   ],
   "region": "EU",
-  "probed_at": "2026-11-03"
+  "probed_at": "2026-11-03",
+  "disabled": true,
+  "disabled_reason": "pesquisa por URL devolve a montra/artigos sem relação com o termo (verificado 2026-11-27)"
  },
  "maxmat": {
   "search_url": "https://www.maxmat.pt/?id=36&term={q}",
@@ -118,7 +120,9 @@
    "tech"
   ],
   "region": "EU",
-  "probed_at": "2026-11-03"
+  "probed_at": "2026-11-03",
+  "disabled": true,
+  "disabled_reason": "pesquisa por URL devolve a montra/artigos sem relação com o termo (verificado 2026-11-27)"
  },
  "tien21": {
   "search_url": "https://www.tien21.es/?s={q}",
@@ -129,7 +133,9 @@
    "tech"
   ],
   "region": "EU",
-  "probed_at": "2026-11-03"
+  "probed_at": "2026-11-03",
+  "disabled": true,
+  "disabled_reason": "pesquisa por URL devolve a montra/artigos sem relação com o termo (verificado 2026-11-27)"
  },
  "nilmoto": {
   "search_url": "https://www.nilmoto.com/?s={q}",

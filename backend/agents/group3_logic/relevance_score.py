@@ -10,6 +10,7 @@ import unicodedata
 from typing import Optional
 
 from backend.agents.group3_logic.relevance_rules import query_words
+from backend.utils.term_match import is_soft_word, title_tokens, word_in
 
 COVERAGE_PENALTY = 30.0         # pontos retirados quando nenhuma palavra do pedido está no título (proporcional)
 MARKER_PENALTY = 20.0
@@ -36,11 +37,11 @@ def _stem(w: str) -> str:
 
 def coverage(title: str, wanted_text: str) -> Optional[float]:
     """Fração (0 a 1) das palavras do pedido presentes no título; None se o pedido tem menos de 2 palavras úteis."""
-    words = query_words(wanted_text)
+    words = [w for w in query_words(wanted_text) if not is_soft_word(w)]
     if len(words) < 2:
         return None
-    t = _fold(title)
-    return sum(1 for w in words if _stem(w) in t) / len(words)
+    tokens = title_tokens(title)          # palavras inteiras (e sinónimos): "air" já não conta em "chair"
+    return sum(1 for w in words if word_in(w, tokens)) / len(words)
 
 
 def has_marker(title: str, wanted_text: str) -> Optional[str]:

@@ -8,6 +8,7 @@ Validado ao vivo (sem chave): Steam, GOG, CheapShark, iTunes. Reverb e Mercado L
 e Google Books dá 429 sem chave: por isso este último é opcional com chave.
 
 Google Shopping (SerpApi/Serper) devolve ofertas de centenas de lojas num só pedido: é o conector de maior alcance."""
+import math
 import re
 from typing import Any, Callable, Optional
 
@@ -41,9 +42,9 @@ def _item(ext_id: Any, title: Any, url: Any, price: Any, currency: str, image: A
           rating: Optional[float] = None) -> Optional[dict]:
     try:
         value = float(price)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    if value <= 0 or not (isinstance(title, str) and title.strip() and isinstance(url, str) and url.startswith("http")):
+    if not math.isfinite(value) or value <= 0 or not (isinstance(title, str) and title.strip() and isinstance(url, str) and url.startswith("http")):
         return None
     return {"external_id": str(ext_id) if ext_id not in (None, "") else url, "title": title.strip(), "url": url, "price": value,
             "currency": currency, "image": image if isinstance(image, str) else None, "condition": condition,
@@ -58,7 +59,8 @@ def parse_steam(data: dict, country: str) -> list[dict]:
     for g in items if isinstance(items, list) else []:
         if not isinstance(g, dict):
             continue
-        price = g.get("price") or {}
+        price = g.get("price")
+        price = price if isinstance(price, dict) else {}
         if g.get("type") not in (None, "app", "sub", "bundle") or not isinstance(price.get("final"), int):
             continue
         it = _item(g.get("id"), g.get("name"), f"https://store.steampowered.com/{'app' if g.get('type') != 'sub' else 'sub'}/{g.get('id')}/",
@@ -79,6 +81,8 @@ def call_steam(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_gog(data: dict, country: str) -> list[dict]:
     out = []
     for p in data.get("products") or []:
+        if not isinstance(p, dict):
+            continue
         money = (p.get("price") or {}).get("finalMoney") or {}
         it = _item(p.get("id"), p.get("title"), p.get("storeLink"), money.get("amount"), money.get("currency") or "EUR",
                    p.get("coverHorizontal") or p.get("coverVertical"), seller="GOG", origin=country)
@@ -99,6 +103,8 @@ def call_gog(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_cheapshark(data: Any) -> list[dict]:
     out = []
     for g in data if isinstance(data, list) else []:
+        if not isinstance(g, dict):
+            continue
         deal = g.get("cheapestDealID")
         it = _item(g.get("gameID"), g.get("external"), f"https://www.cheapshark.com/redirect?dealID={deal}" if deal else None,
                    g.get("cheapest"), "USD", g.get("thumb"), seller="CheapShark")
@@ -118,6 +124,8 @@ def call_cheapshark(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_itunes(data: dict, country: str) -> list[dict]:
     out = []
     for r in data.get("results") or []:
+        if not isinstance(r, dict):
+            continue
         price = r.get("price") if r.get("price") is not None else r.get("trackPrice")
         it = _item(r.get("trackId"), r.get("trackName"), (r.get("trackViewUrl") or "").split("?", 1)[0], price,
                    r.get("currency") or "EUR", r.get("artworkUrl100"), seller=r.get("sellerName") or "Apple", origin=country)
@@ -140,6 +148,8 @@ def call_itunes(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_serpapi(data: dict, country: str, default_currency: str = "EUR") -> list[dict]:
     out = []
     for p in data.get("shopping_results") or []:
+        if not isinstance(p, dict):
+            continue
         price = p.get("extracted_price") if p.get("extracted_price") is not None else parse_price(str(p.get("price") or ""))
         link = p.get("product_link") or p.get("link")
         it = _item(p.get("product_id") or link, p.get("title"), link, price, currency_of(p.get("price"), default_currency),
@@ -163,6 +173,8 @@ def call_serpapi(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_serper(data: dict, country: str, default_currency: str = "EUR") -> list[dict]:
     out = []
     for p in data.get("shopping") or []:
+        if not isinstance(p, dict):
+            continue
         raw = p.get("price")
         it = _item(p.get("productId") or p.get("link"), p.get("title"), p.get("link"), parse_price(str(raw or "")),
                    currency_of(raw, default_currency), p.get("imageUrl"), seller=p.get("source"), origin=country,
@@ -185,6 +197,8 @@ def call_serper(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_googlebooks(data: dict, country: str) -> list[dict]:
     out = []
     for v in data.get("items") or []:
+        if not isinstance(v, dict):
+            continue
         sale = v.get("saleInfo") or {}
         if sale.get("saleability") != "FOR_SALE":
             continue
@@ -211,10 +225,12 @@ def call_googlebooks(client: httpx.Client, term: str, cfg: dict) -> list[dict]:
 def parse_etsy(data: dict, country: str) -> list[dict]:
     out = []
     for p in data.get("results") or []:
+        if not isinstance(p, dict):
+            continue
         price = p.get("price") or {}
         try:
             value = price["amount"] / price.get("divisor", 100)
-        except (KeyError, TypeError, ZeroDivisionError):
+        except (KeyError, TypeError, ZeroDivisionError, AttributeError):
             continue
         images = p.get("images") or []
         it = _item(p.get("listing_id"), p.get("title"), (p.get("url") or "").split("?", 1)[0], value,

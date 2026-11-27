@@ -165,6 +165,68 @@ STORES = {
         "country": "PT",
         "verticals": ["tech"],
     },
+    # ---- Informática: seletores confirmados no Chrome (2026-11-27), testados com ConfigurableScraper ----
+    "chip7": {
+        # Sem "card": os 24 resultados vêm em JSON-LD (schema.org). A pesquisa usa o parâmetro main_query.
+        "search_url": "https://chip7.pt/?main_query={q}",
+        "base_url": "https://chip7.pt",
+        "delivers_pt": True,                      # loja portuguesa
+        "country": "PT",
+        "verticals": ["tech"],
+    },
+    "clickfiel": {
+        "search_url": "https://www.clickfiel.pt/pesquisa?s={q}",
+        "base_url": "https://www.clickfiel.pt",
+        "delivers_pt": True,                      # loja portuguesa
+        "card": "div.bloco-produto",
+        "title": "div.title",
+        "price": "div.price:not(.old)",          # em promoção há dois: .new (atual) e .old (riscado)
+        "link": "a[href]",
+        "image": "img",
+        "country": "PT",
+        "verticals": ["tech"],
+    },
+    "versus_gamers": {
+        "search_url": "https://www.vsgamers.es/search?q={q}",
+        "base_url": "https://www.vsgamers.es",
+        "delivers_pt": None,                      # por confirmar: nenhuma página oficial menciona Portugal
+        "card": "div.vs-product-card",
+        "title": "div.vs-product-card-title",
+        "title_extra": ["a.vs-product-card-detail-brand", "a.vs-product-card-detail-category"],   # o título só tem o modelo ("Alliance")
+        "price": "span.vs-product-card-prices-price",
+        "link": "a[href]",
+        "image": "img",
+        "country": "ES",
+        "verticals": ["tech"],
+    },
+    "pccomponentes": {
+        # Site português da PcComponentes (entrega em PT confirmada). Sem "card": a página traz um ItemList em JSON-LD.
+        "search_url": "https://www.pccomponentes.pt/search/?query={q}",
+        "base_url": "https://www.pccomponentes.pt",
+        "delivers_pt": True,
+        "country": "PT",
+        "verticals": ["tech"],
+    },
+    "pcbox": {
+        # Sem "card": o cartão tem só classes Tailwind genéricas (frágeis); a página traz os produtos em JSON-LD.
+        "search_url": "https://www.pcbox.com/search?q={q}",
+        "base_url": "https://www.pcbox.com",
+        "delivers_pt": None,                      # por confirmar: o rodapé não tem página de envios com Portugal
+        "country": "ES",
+        "verticals": ["tech"],
+    },
+    "neobyte": {
+        "search_url": "https://www.neobyte.es/buscador?s={q}",
+        "base_url": "https://www.neobyte.es",
+        "delivers_pt": None,                      # por confirmar: a página de envios não menciona Portugal
+        "card": "article.product-miniature",
+        "title": "h2.h3",
+        "price": "span.product-price",
+        "link": "a[href]",
+        "image": "img",
+        "country": "ES",
+        "verticals": ["tech"],
+    },
 }
 
 

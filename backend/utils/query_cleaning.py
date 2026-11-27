@@ -21,9 +21,9 @@ _CURRENCY_ONLY = r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s*(
 def _to_float(raw: str) -> Optional[float]:
     s = raw.replace("\u00a0", " ").strip()
     if "," in s:                                  # vírgula = decimal; pontos/espaços = milhares
-        s = s.replace(".", "").replace(" ", "").replace(",", ".")
+        s = re.sub(r"\s+", "", s.replace(".", "")).replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(?:[.\s]\d{3})+", s):
-        s = s.replace(".", "").replace(" ", "")   # só milhares
+        s = re.sub(r"\s+", "", s.replace(".", ""))   # só milhares (espaço, nbsp, espaço fino)
     try:
         return float(s)
     except ValueError:

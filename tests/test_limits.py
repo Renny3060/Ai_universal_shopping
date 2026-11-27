@@ -152,11 +152,14 @@ def test_api_sem_quota_nao_consome_orcamento(monkeypatch):
     monkeypatch.setattr(oa.settings, "paid_api_daily_limit", 1)
     monkeypatch.setattr(oa, "get_cached", lambda k: None)
     monkeypatch.setattr(oa, "set_cached", lambda *a, **k: None)
-    OfficialApiScraper.transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"items": []}))
+    calls = []
+    OfficialApiScraper.transport = httpx.MockTransport(lambda r: calls.append(1) or httpx.Response(200, json={"items": []}))
     try:
         s = OfficialApiScraper("steam", oa.official_stores()["steam"])
         for _ in range(5):
             s.search("x")                                                    # Steam é gratuita e sem chave: sem limite diário
+        assert len(calls) == 5                                               # nenhum pedido foi recusado (limite diário = 1)
+        assert not lim.api_budget._count                                     # e nada foi contado no orçamento
     finally:
         OfficialApiScraper.transport = None
 
@@ -207,3 +210,14 @@ def test_producao_exige_robots_e_identificacao_do_scraper():
 def test_lojas_desligadas_por_configuracao(monkeypatch):
     from backend.config import Settings as S
     assert S(_env_file=None, disabled_stores=" PcDiga, worten ,").disabled_store_set == frozenset({"pcdiga", "worten"})
+
+
+def test_limpeza_de_chaves_nao_apaga_a_janela_de_uma_hora():
+    """A limpeza (acima de 5000 chaves) usava a janela do pedido atual: um pedido de 60 s apagava as chaves
+    de 1 hora com 2 minutos, e o limite horário voltava a zero."""
+    from backend.services.limits import SlidingWindowLimiter
+    lim = SlidingWindowLimiter()
+    assert lim.check("hour:a", 1, 3600, now=1000.0).ok
+    for i in range(5001):
+        lim.check(f"min:{i}", 100, 60, now=1120.0)
+    assert not lim.check("hour:a", 1, 3600, now=1130.0).ok

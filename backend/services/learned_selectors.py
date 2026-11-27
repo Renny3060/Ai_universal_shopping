@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from backend.config import DATA_DIR
+from backend.services.atomic_io import write_text_atomic
 
 FILE = DATA_DIR / "stores_learned.json"
 KEYS = ("card", "title", "price", "link")
@@ -40,7 +41,7 @@ def save(store: str, selectors: dict, path: Optional[Path] = None) -> None:
             return
         data[store] = clean
         try:
-            path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=1))
         except OSError:
             pass
 
@@ -54,7 +55,7 @@ def forget(store: str, path: Optional[Path] = None) -> bool:
             return False
         del data[store]
         try:
-            path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=1))
         except OSError:
             return False
     return True

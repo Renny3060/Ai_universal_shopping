@@ -7,6 +7,7 @@ e converter a resposta em produtos {title, url, price, currency, image, external
 Deteção: em vez de reconhecer a plataforma no HTML (frágil), sonda-se o próprio endpoint; o primeiro que devolver
 produtos relevantes ganha. Nada é inventado: sem produtos reais, a plataforma não é atribuída."""
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 from urllib.parse import quote, quote_plus, urljoin
@@ -29,8 +30,9 @@ def _num(v: Any) -> Optional[float]:
     if isinstance(v, bool) or v is None:
         return None
     if isinstance(v, (int, float)):
-        return float(v) if v > 0 else None
-    return parse_price(str(v))
+        return float(v) if 0 < v < math.inf else None
+    n = parse_price(str(v))
+    return n if n is not None and math.isfinite(n) else None
 
 
 def _item(title: Any, url: Any, price: Any, base: str, currency: Any = None, image: Any = None,
@@ -40,10 +42,16 @@ def _item(title: Any, url: Any, price: Any, base: str, currency: Any = None, ima
         return None
     if isinstance(image, dict):
         image = image.get("url") or image.get("src")
+    full_url = urljoin(base, url.strip())
+    if not full_url.lower().startswith(("http://", "https://")):          # javascript:, data:... não são ligações de produto
+        return None
+    if isinstance(image, str) and image:
+        image = urljoin(base, image)
+        image = image if image.lower().startswith(("http://", "https://")) else None
     return {
-        "title": title.strip(), "url": urljoin(base, url.strip()), "price": price,
+        "title": title.strip(), "url": full_url, "price": price,
         "currency": currency.upper() if isinstance(currency, str) and len(currency) == 3 else None,
-        "image": urljoin(base, image) if isinstance(image, str) and image else None,
+        "image": image if isinstance(image, str) and image else None,
         "external_id": str(ext_id) if ext_id not in (None, "") else "", "in_stock": in_stock is not False,
     }
 
@@ -140,6 +148,34 @@ def parse_vtex(text: Any, base: str) -> list[dict]:
     return out
 
 
+# ---------- VTEX Intelligent Search (lojas VTEX IO, a versão mais recente) ----------
+def parse_vtex_is(text: Any, base: str) -> list[dict]:
+    data = _load(text)
+    products = data.get("products") if isinstance(data, dict) else None
+    if not isinstance(products, list):
+        return []
+    out = []
+    for p in products:
+        if not isinstance(p, dict):
+            continue
+        price, image, avail = None, None, True
+        try:
+            sku = p["items"][0]
+            offer = sku["sellers"][0]["commertialOffer"]
+            price = offer.get("Price")
+            image = (sku.get("images") or [{}])[0].get("imageUrl")
+            avail = (offer.get("AvailableQuantity") or 0) > 0
+        except (KeyError, IndexError, TypeError):
+            pass
+        if not price:
+            price = (((p.get("priceRange") or {}).get("sellingPrice") or {}).get("lowPrice"))
+        link = p.get("link") or (f"/{p['linkText']}/p" if p.get("linkText") else None)
+        it = _item(p.get("productName"), link, price, base, image=image, ext_id=p.get("productId"), in_stock=avail)
+        if it:
+            out.append(it)
+    return out
+
+
 # ---------- Magento 2 (GraphQL por GET) ----------
 _MAGENTO_QUERY = ('{products(search:"%s",pageSize:24){items{name sku canonical_url url_key url_suffix stock_status '
                   'small_image{url} price_range{minimum_price{final_price{value currency}}}}}}')
@@ -169,8 +205,14 @@ PLATFORMS: dict[str, Platform] = {
     "vtex": Platform("vtex", "/api/catalog_system/pub/products/search?ft={q}&_from=0&_to=23",
                      "/{q}?_q={q}&map=ft", JSON_HEADERS, parse_vtex),
     "magento": Platform("magento", "/graphql?query={q}", "/catalogsearch/result/?q={q}", JSON_HEADERS, parse_magento),
+    # WooCommerce anterior à 6.x: a mesma Store API sem o "/v1" (muitas lojas pequenas nunca atualizaram).
+    "woocommerce_legacy": Platform("woocommerce_legacy", "/wp-json/wc/store/products?search={q}&per_page=40",
+                                   "/?s={q}&post_type=product", JSON_HEADERS, parse_woocommerce),
+    "vtex_is": Platform("vtex_is", "/api/io/_v/api/intelligent-search/product_search/?query={q}&count=24",
+                        "/{q}?_q={q}&map=ft", JSON_HEADERS, parse_vtex_is),
 }
-ORDER = ("shopify", "woocommerce", "prestashop", "vtex", "magento")      # do endpoint mais comum para o menos
+# Do endpoint mais comum para o menos. As variantes (legacy, vtex_is) só são tentadas depois das principais.
+ORDER = ("shopify", "woocommerce", "prestashop", "vtex", "magento", "woocommerce_legacy", "vtex_is")
 
 
 def api_url(platform: str, base_url: str, term: str) -> str:

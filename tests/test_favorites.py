@@ -77,3 +77,33 @@ def test_limpar_preco_alvo(db):
     fav = add_favorite(db, "pcdiga", "p1", target_price=300)
     set_target_price(db, fav.id, None)
     assert list_favorites(db)[0].target_price is None
+
+def test_preco_alvo_nan_ou_infinito_e_recusado(db):
+    for bad in (float("nan"), float("inf"), -1, 0):
+        with pytest.raises(FavoriteError):
+            add_favorite(db, "pcdiga", "p1", target_price=bad)
+    fav = add_favorite(db, "pcdiga", "p1", target_price=10)
+    with pytest.raises(FavoriteError):
+        set_target_price(db, fav.id, float("nan"))
+
+
+def test_pasta_criada_em_paralelo_devolve_a_existente(db, monkeypatch):
+    """Dois pedidos criam a mesma pasta: o segundo leva IntegrityError e tem de devolver a pasta já criada."""
+    from backend.db.models import FavoriteFolder
+    from backend.services import favorites as favs
+    existing = FavoriteFolder(owner="local", name="Corrida")
+    db.add(existing)
+    db.commit()
+    first = {"v": True}
+    real = db.scalars
+
+    def blind_first(stmt, *a, **k):                       # o 1.º SELECT da pasta não a vê (ainda não estava gravada)
+        if first["v"] and "favorite_folders" in str(stmt) and "count" not in str(stmt).lower():
+            first["v"] = False
+            class R:
+                def first(self): return None
+            return R()
+        return real(stmt, *a, **k)
+    monkeypatch.setattr(db, "scalars", blind_first)
+    folder = favs.create_folder(db, "Corrida")
+    assert folder.id == existing.id

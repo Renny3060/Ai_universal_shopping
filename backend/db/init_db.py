@@ -1,4 +1,5 @@
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from backend.config import settings
 from backend.db.database import Base, SessionLocal, engine
@@ -108,7 +109,11 @@ def init_db() -> None:
             ))
         if db.query(FavoriteFolder).count() == 0:
             db.add_all([FavoriteFolder(name="Geral"), FavoriteFolder(name="Build PC")])
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Outro processo arrancou ao mesmo tempo e criou os mesmos registos por defeito: os UNIQUE impedem o duplicado.
+            db.rollback()
 
         print("Base de dados criada em:", settings.database_url)
 

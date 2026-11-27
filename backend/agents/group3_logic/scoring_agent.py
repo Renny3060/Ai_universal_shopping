@@ -34,7 +34,7 @@ def rank(items: list[RankedProduct], sort: str = "best_value",
     costs = [i.total_cost for i in items]
     lo, hi = min(costs), max(costs)
     for i in items:
-        price_score = 1 - (i.total_cost - lo) / max(hi - lo, 0.2 * lo)
+        price_score = 1 - (i.total_cost - lo) / max(hi - lo, 0.2 * lo, 0.01)
         cond = CONDITION_FACTOR.get(i.product.condition, 0.8)
         i.score = round(100 * (W_PRICE * price_score + W_CONDITION * cond), 1)
         if getattr(i, "vendor_risk", None) == "high":

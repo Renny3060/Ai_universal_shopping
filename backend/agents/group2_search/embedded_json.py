@@ -5,6 +5,7 @@ Muitas lojas modernas não têm JSON-LD nem HTML com cartões, mas entregam a li
 Em vez de um parser por loja, percorre-se qualquer JSON à procura de objetos com cara de produto:
 um nome, um preço numérico e um endereço. Nada é inventado: sem os três campos, o objeto é ignorado."""
 import json
+import math
 import re
 from typing import Any, Iterator, Optional
 from urllib.parse import urljoin
@@ -64,9 +65,10 @@ def _num(value: Any) -> Optional[float]:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value) if value > 0 else None
+        return float(value) if 0 < value < math.inf else None          # NaN/Infinity vêm do json.loads
     if isinstance(value, str):
-        return parse_price(value)
+        n = parse_price(value)
+        return n if n is not None and math.isfinite(n) else None
     if isinstance(value, dict):
         for k in NESTED_PRICE:
             if k in value:
@@ -91,7 +93,10 @@ def _image(value: Any, base: str) -> Optional[str]:
         value = value[0]
     if isinstance(value, dict):
         value = _first(value, ("url", "src", "href", "large", "medium"))
-    return urljoin(base, value) if isinstance(value, str) and value else None
+    if not (isinstance(value, str) and value):
+        return None
+    full = urljoin(base, value)
+    return full if full.lower().startswith(("http://", "https://")) else None
 
 
 def _as_product(d: dict, base: str) -> Optional[dict]:
@@ -107,7 +112,7 @@ def _as_product(d: dict, base: str) -> Optional[dict]:
     if not price:
         return None
     raw_url = _first(d, URL_KEYS)
-    if not isinstance(raw_url, str) or not raw_url.strip() or raw_url.startswith(("javascript:", "#")):
+    if not isinstance(raw_url, str) or not raw_url.strip() or raw_url.strip().startswith("#"):
         return None
     ext_id = _first(d, ID_KEYS)
     currency = _first(d, CURRENCY_KEYS)
@@ -117,10 +122,13 @@ def _as_product(d: dict, base: str) -> Optional[dict]:
                 currency = _first(d[k], CURRENCY_KEYS)
                 if currency:
                     break
+    full_url = urljoin(base, raw_url.strip())
+    if not full_url.lower().startswith(("http://", "https://")):      # javascript:, data:, mailto:... nunca são produtos
+        return None
     return {
         "external_id": str(ext_id) if isinstance(ext_id, (str, int)) else "",
         "title": title,
-        "url": urljoin(base, raw_url),
+        "url": full_url,
         "price": price,
         "currency": currency if isinstance(currency, str) and len(currency) == 3 else None,
         "image": _image(_first(d, IMAGE_KEYS), base),

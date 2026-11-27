@@ -6,6 +6,7 @@ import secrets
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -56,6 +57,72 @@ class GuardMiddleware(BaseHTTPMiddleware):
         return response
 
 
+MAX_BODY_BYTES = 2_000_000   # nenhum endpoint recebe mais do que listas JSON; o Caddy já limita a 5 MB só em /app
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class BodyLimitMiddleware:
+    """Recusa com 413 corpos acima do limite, pelo Content-Length e também a contar bytes (pedidos chunked sem Content-Length)."""
+
+    def __init__(self, app, max_bytes: int = MAX_BODY_BYTES):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def too_large():
+            await JSONResponse({"detail": "Pedido demasiado grande."}, status_code=413,
+                               headers=SECURITY_HEADERS)(scope, receive, send)
+
+        for name, value in scope.get("headers", []):
+            if name == b"content-length":
+                try:
+                    if int(value) > self.max_bytes:
+                        return await too_large()
+                except ValueError:
+                    pass
+                break
+
+        received, exceeded, replied = 0, False, False
+
+        async def limited_receive():
+            nonlocal received, exceeded
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    exceeded = True
+                    raise _BodyTooLarge
+            return message
+
+        async def tracking_send(message):
+            # O FastAPI apanha a exceção ao ler o corpo e responde 400: se o limite foi ultrapassado, a resposta da app é
+            # descartada e sai um 413 no lugar dela.
+            nonlocal replied
+            if exceeded:
+                if not replied:
+                    replied = True
+                    await too_large()
+                return
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            if not replied:
+                await too_large()
+
+
+async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 sem o campo 'input': com NaN/Infinity o handler por omissão rebenta ao serializar e devolve 500."""
+    errors = [{"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": str(e.get("type", ""))} for e in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.is_production and settings.api_enabled and not settings.api_key:
@@ -87,6 +154,8 @@ def create_app() -> FastAPI:
                                        "http://127.0.0.1:8502", "http://localhost:3000", "http://127.0.0.1:3000"],
         allow_methods=["*"], allow_headers=["*"],
     )
+    app.add_middleware(BodyLimitMiddleware)       # o último a ser adicionado corre primeiro: recusa corpos enormes antes de tudo
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     @app.get("/health", tags=["sistema"])
     def health() -> dict:

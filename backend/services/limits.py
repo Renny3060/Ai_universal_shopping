@@ -29,12 +29,14 @@ class SlidingWindowLimiter:
 
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._windows: dict[str, float] = {}                 # janela de cada chave (a limpeza respeita a de cada uma)
         self._lock = threading.Lock()
 
     def check(self, key: str, limit: int, window_s: float, now: Optional[float] = None, record: bool = True) -> Decision:
         now = time.monotonic() if now is None else now
         with self._lock:
             q = self._hits[key]
+            self._windows[key] = window_s
             while q and q[0] <= now - window_s:
                 q.popleft()
             if limit > 0 and len(q) >= limit:
@@ -42,13 +44,15 @@ class SlidingWindowLimiter:
             if record:
                 q.append(now)
             if len(self._hits) > 5000:                       # limpeza ocasional de chaves inativas
-                for k in [k for k, v in self._hits.items() if not v or v[-1] <= now - window_s]:
+                for k in [k for k, v in self._hits.items() if not v or v[-1] <= now - self._windows.get(k, window_s)]:
                     del self._hits[k]
+                    self._windows.pop(k, None)
             return Decision(True)
 
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._windows.clear()
 
 
 _search_limiter = SlidingWindowLimiter()

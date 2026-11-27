@@ -3,6 +3,7 @@
 Um email por utilizador e por execução, com os alertas novos. Para não repetir, cada alerta enviado fica registado
 (`AlertSent`) e o mesmo tipo de alerta para o mesmo favorito ao mesmo preço não volta a ser enviado antes de RESEND_AFTER_DAYS.
 O conteúdo não leva imagens nem ligações de rastreio."""
+import logging
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
@@ -18,6 +19,7 @@ from backend.db.models import Favorite, UserProfile
 from backend.services.alerts import Alert, check_alerts
 from backend.services.profile import get_profile
 
+logger = logging.getLogger(__name__)
 RESEND_AFTER_DAYS = 7
 PRICE_TOLERANCE = 0.01                     # o "mesmo preço" admite 1% de diferença
 
@@ -126,6 +128,10 @@ def notify_all(db: Session, send: Callable[[str, str, str], None] = send_email, 
             n = notify_owner(db, owner, send, now)
         except NotifierError:
             db.rollback()
+            continue
+        except Exception:                                 # noqa: BLE001  uma conta com dados estragados/BD ocupada não pára as restantes
+            db.rollback()
+            logger.exception("Falha a notificar uma conta (as outras seguem)")
             continue
         if n:
             sent[owner] = n

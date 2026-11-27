@@ -76,7 +76,8 @@ def _from_compact(answers: list[str], n: int) -> CategoryBatch:
     seen: set[int] = set()
     for a in answers:
         i, _, cat = a.partition(":")
-        if i.isdigit() and 0 <= int(i) < n and int(i) not in seen:
+        i = i.strip()
+        if i.isascii() and i.isdigit() and 0 <= int(i) < n and int(i) not in seen:
             seen.add(int(i))
             items.append(TitleCategory(id=int(i), category=cat))
     return CategoryBatch(items=items)

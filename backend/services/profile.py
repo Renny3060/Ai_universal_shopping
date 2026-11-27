@@ -1,8 +1,10 @@
 """Perfil persistente do utilizador (Agente 4): dados que não deviam ser escritos em cada pesquisa."""
+import math
 import re
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.config import settings
@@ -63,7 +65,7 @@ class ProfilePrefs(BaseModel):
     @field_validator("default_max_budget")
     @classmethod
     def _budget(cls, v: Optional[float]) -> Optional[float]:
-        if v is not None and v <= 0:
+        if v is not None and (not math.isfinite(v) or v <= 0):          # NaN passava `<= 0`
             raise ValueError("O orçamento tem de ser maior que 0.")
         return v
 
@@ -133,8 +135,14 @@ def _row(db: Session, owner: str = LOCAL_OWNER) -> UserProfile:
     if row is None:
         row = UserProfile(owner=owner, name=_default_name(owner), country=settings.default_country,
                           currency=settings.default_currency, excluded_stores=[], preferences={})
-        db.add(row)
-        db.flush()
+        try:
+            with db.begin_nested():                       # SAVEPOINT: se outro pedido criou o perfil ao mesmo tempo, só isto recua
+                db.add(row)
+                db.flush()
+        except IntegrityError:                            # UNIQUE(owner): usa o que o outro pedido criou
+            row = db.query(UserProfile).filter(UserProfile.owner == owner).first()
+            if row is None:
+                raise
     return row
 
 
@@ -171,7 +179,9 @@ def save_profile(db: Session, data: ProfileData, owner: str = LOCAL_OWNER) -> Pr
     row.name, row.country, row.currency = data.name, data.country, data.currency
     row.postal_code, row.theme = data.postal_code, data.theme
     row.excluded_stores = list(data.excluded_stores)
-    row.preferences = data.prefs.model_dump()
+    prefs = data.prefs.model_dump()
+    prefs["auth_sub"] = (row.preferences or {}).get("auth_sub", "")     # a ligação à conta do fornecedor nunca vem do cliente
+    row.preferences = prefs
     db.commit()
     return get_profile(db, owner)
 
@@ -180,6 +190,8 @@ def update_profile(db: Session, *, owner: str = LOCAL_OWNER, **changes) -> Profi
     """Atualização parcial: update_profile(db, country='ES', prefs={'max_delivery_days': 5})."""
     current = get_profile(db, owner).model_dump()
     prefs_change = changes.pop("prefs", None)
+    if prefs_change is not None:
+        prefs_change = {k: v for k, v in dict(prefs_change).items() if k != "auth_sub"}
     unknown = set(changes) - set(current)
     if unknown:
         raise ProfileError(f"Campos desconhecidos: {', '.join(sorted(unknown))}.")

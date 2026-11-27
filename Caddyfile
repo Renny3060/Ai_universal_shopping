@@ -12,6 +12,11 @@
 		-Server
 	}
 
+	# Corpo dos pedidos limitado (o Streamlit só recebe mensagens pequenas por websocket e XSRF/cookies).
+	request_body {
+		max_size 5MB
+	}
+
 	# Endpoints internos do Streamlit que não devem ser públicos (métricas: número de sessões, versões, etc.).
 	@interno path /app/_stcore/metrics /app/_stcore/metrics/*
 	handle @interno {

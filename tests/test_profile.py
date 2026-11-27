@@ -67,3 +67,40 @@ def test_migracao_acrescenta_colunas_a_bd_antiga():
     assert {"postal_code", "preferences"} <= cols
     with engine.connect() as c:
         assert c.execute(text("SELECT name FROM user_profile")).scalar() == "Ana"   # dados mantidos
+
+
+def test_auth_sub_nao_pode_ser_apagado_nem_alterado_pelo_cliente(db):
+    from backend.services.profile import ProfileData, check_subject, save_profile
+    assert check_subject(db, "a@x.pt", "iss|123")
+    save_profile(db, ProfileData(), "a@x.pt")                       # um PUT com perfil construído de raiz (auth_sub vazio)
+    assert check_subject(db, "a@x.pt", "iss|123")
+    assert not check_subject(db, "a@x.pt", "iss|outro")             # a ligação à conta mantém-se
+    update_profile(db, owner="a@x.pt", prefs={"auth_sub": "iss|outro", "max_delivery_days": 3})
+    assert not check_subject(db, "a@x.pt", "iss|outro")
+    assert get_profile(db, "a@x.pt").prefs.max_delivery_days == 3
+
+
+def test_orcamento_nan_ou_infinito_e_recusado(db):
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ProfileError):
+            update_profile(db, prefs={"default_max_budget": bad})
+
+
+def test_perfil_criado_em_paralelo_usa_o_existente(db, monkeypatch):
+    from backend.db.models import UserProfile
+    from backend.services import profile as prof
+    db.add(UserProfile(owner="b@x.pt", name="b"))
+    db.commit()
+    real = db.query
+    calls = {"n": 0}
+
+    class Empty:
+        def filter(self, *a, **k): return self
+        def first(self): return None
+
+    def query(*a, **k):
+        calls["n"] += 1
+        return Empty() if calls["n"] == 1 else real(*a, **k)       # o 1.º SELECT não vê a linha criada "ao mesmo tempo"
+    monkeypatch.setattr(db, "query", query)
+    row = prof._row(db, "b@x.pt")
+    assert row.owner == "b@x.pt" and row.name == "b"

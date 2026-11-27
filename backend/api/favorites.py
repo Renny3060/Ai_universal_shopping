@@ -1,7 +1,8 @@
+import math
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.db.database import get_db
@@ -14,15 +15,21 @@ from backend.services.favorites import (
 router = APIRouter(prefix="/favorites", tags=["favoritos"])
 
 
+def _finite(price: Optional[float]) -> None:
+    """NaN/Infinity passam o JSON do Python e o 422 automático do FastAPI rebentava ao serializá-los (500): recusa-se à mão."""
+    if price is not None and not math.isfinite(price):
+        raise HTTPException(status_code=422, detail="O preço-alvo tem de ser um número finito.")
+
+
 class FolderIn(BaseModel):
-    name: str
+    name: str = Field(max_length=200)
 
 
 class FavoriteIn(BaseModel):
-    store: str
-    external_id: str
-    folder: str = "Geral"
-    note: Optional[str] = None
+    store: str = Field(max_length=100)
+    external_id: str = Field(max_length=300)
+    folder: str = Field("Geral", max_length=200)
+    note: Optional[str] = Field(None, max_length=1000)
     target_price: Optional[float] = None
 
 
@@ -51,6 +58,7 @@ def favorites(folder: Optional[str] = None, db: Session = Depends(get_db)) -> li
 
 @router.post("", status_code=201)
 def save_favorite(body: FavoriteIn, db: Session = Depends(get_db)) -> dict:
+    _finite(body.target_price)
     try:
         fav = add_favorite(db, body.store, body.external_id, body.folder, body.note, body.target_price)
     except FavoriteError as e:
@@ -60,6 +68,7 @@ def save_favorite(body: FavoriteIn, db: Session = Depends(get_db)) -> dict:
 
 @router.patch("/{favorite_id}/target")
 def change_target(favorite_id: int, body: TargetIn, db: Session = Depends(get_db)) -> dict:
+    _finite(body.target_price)
     try:
         fav = set_target_price(db, favorite_id, body.target_price)
     except FavoriteError as e:
@@ -82,5 +91,9 @@ def alerts(db: Session = Depends(get_db)) -> list[Alert]:
 @router.post("/refresh")
 def refresh_prices(db: Session = Depends(get_db)) -> dict:
     """Agente 17: abre a página de cada favorito, lê o preço e grava no histórico (alimenta os alertas)."""
+    from backend.services.limits import search_slot
     from backend.services.price_refresh import refresh_favorites
-    return refresh_favorites(db)
+    with search_slot() as got:                    # abre uma página por favorito: partilha o limite das pesquisas
+        if not got:
+            raise HTTPException(status_code=503, detail="Servidor ocupado com outras pesquisas. Tenta de novo daqui a instantes.")
+        return refresh_favorites(db)

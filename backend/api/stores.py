@@ -35,20 +35,21 @@ import json as _json
 from collections import Counter as _Counter
 
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.agents.group2_search.probe import ACTIVE, probe_site
 from backend.config import DATA_DIR
+from backend.services.limits import search_slot
 from backend.services.site_security import check_site
 from backend.services.store_registry import add_store, remove_store
 
 
 class ProbeIn(BaseModel):
-    url: str
-    name: str = ""
-    country: str = "PT"
-    category: str = "Eletrónica"
-    term: str | None = None
+    url: str = Field(max_length=2048)
+    name: str = Field("", max_length=60)
+    country: str = Field("PT", max_length=2)
+    category: str = Field("Eletrónica", max_length=40)
+    term: str | None = Field(None, max_length=100)
     save: bool = False            # True = se funcionar, fica disponível nas pesquisas
 
 
@@ -62,7 +63,10 @@ def probe(body: ProbeIn) -> dict:
     if not pre.ok:
         raise HTTPException(status_code=422, detail="URL recusado: " + "; ".join(pre.problems))
     name = body.name.strip() or (url.split("//", 1)[1].split("/", 1)[0].removeprefix("www.").split(".")[0])
-    res = probe_site(name, url, body.country, body.category, body.term)
+    with search_slot() as got:                    # abre páginas de um site à escolha de quem chama: conta como uma pesquisa
+        if not got:
+            raise HTTPException(status_code=503, detail="Servidor ocupado com outras pesquisas. Tenta de novo daqui a instantes.")
+        res = probe_site(name, url, body.country, body.category, body.term)
     out = {"state": res.state, "mode": res.mode, "how": res.how, "n_products": res.n_products,
            "search_url": res.template, "detail": res.detail, "registered_as": None}
     if body.save and res.state == ACTIVE:

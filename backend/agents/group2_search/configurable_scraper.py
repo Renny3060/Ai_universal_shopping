@@ -1,4 +1,5 @@
 import hashlib
+import math
 from typing import Optional
 from urllib.parse import urljoin
 import re
@@ -23,6 +24,8 @@ class ConfigurableScraper(BaseScraper):
 
     Chaves opcionais na configuração da loja:
       title_attr / price_attr / id_attr: lê o valor de um atributo do próprio cartão
+      title_extra: lista de seletores (marca, categoria) acrescentados ao título quando a loja o mostra por partes
+      price_dec: seletor das casas decimais quando o preço vem partido ("price" = parte inteira)
       wait: seletor a esperar antes de copiar a página (por defeito, o do preço)
       page_url: modelo do URL das páginas 2, 3... com {q} e {page}
                 (ex.: "https://loja.pt/search?query={q}&page={page}")
@@ -93,13 +96,29 @@ class ConfigurableScraper(BaseScraper):
         attr = self.cfg.get("title_attr")
         if attr and card.get(attr):
             return normalize_title(str(card.get(attr)))
-        return normalize_title(self._text(card, self.cfg.get("title")))
+        title = self._text(card, self.cfg.get("title"))
+        for extra in self.cfg.get("title_extra") or []:      # marca/categoria que a loja mostra fora do título
+            part = self._text(card, extra)
+            if part and part.lower() not in title.lower():
+                title = f"{title} {part}".strip()
+        return normalize_title(title)
 
     def _price(self, card) -> Optional[float]:
         attr = self.cfg.get("price_attr")
         if attr and card.get(attr):
             return parse_price(str(card.get(attr)))
-        return parse_price(self._text(card, self.cfg.get("price")))
+        whole = self._text(card, self.cfg.get("price"))
+        dec_sel = self.cfg.get("price_dec")
+        if dec_sel:
+            # Preço partido em elementos (ex.: <span>1.799</span><span>95</span>): inteiro + vírgula + decimais.
+            dec = re.sub(r"\D", "", self._text(card, dec_sel))
+            el = card.select_one(self.cfg.get("price") or "")
+            if el is not None:                       # só o texto do próprio elemento: as decimais podem estar dentro dele
+                whole = "".join(el.find_all(string=True, recursive=False))
+            whole = re.sub(r"[^\d.]", "", whole)
+            if whole and dec:
+                return parse_price(f"{whole},{dec}")
+        return parse_price(whole)
 
     def _seller(self, card) -> Optional[str]:
         """Vendedor: o texto que vem a seguir a 'seller_label' no cartão (ex.: 'Vendido por')."""
@@ -211,7 +230,7 @@ class ConfigurableScraper(BaseScraper):
         for card in soup.select(self.cfg["card"]):
             title = self._title(card)
             price = self._price(card)
-            if not (title and price):
+            if not (title and price and math.isfinite(price)):
                 continue
 
             id_attr = self.cfg.get("id_attr")
@@ -231,6 +250,8 @@ class ConfigurableScraper(BaseScraper):
                 if not href:
                     continue
                 url = urljoin(base, href)
+                if not url.lower().startswith(("http://", "https://")):     # javascript:void(0), mailto:, tel:...
+                    continue
                 if self.cfg.get("url_strip_query"):  # tira o tracking (?algo_pvid=...)
                     url = url.split("?", 1)[0]
 
@@ -239,6 +260,8 @@ class ConfigurableScraper(BaseScraper):
             if img_el:
                 image = img_el.get("src") or img_el.get("data-src")
                 image = urljoin(base, image) if image else None
+                if image and not image.lower().startswith(("http://", "https://", "data:image/")):
+                    image = None
 
             if not ext_id and self.cfg.get("id_regex"):
                 m = re.search(self.cfg["id_regex"], url)

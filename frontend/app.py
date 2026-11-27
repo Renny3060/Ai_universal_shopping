@@ -231,7 +231,7 @@ def render_tray(selected_items: list) -> None:
         chosen = chosen_item.product
         st.caption(ui.md_escape(chosen.title))
         s1, s2 = st.columns(2)
-        for col, label, mode in ((s1, t("🔒 Verificar e abrir a loja"), "open"), (s2, t("🛒 Verificar antes de encomendar"), "order")):
+        for col, label, mode in ((s1, t("Verificar e abrir a loja"), "open"), (s2, t("Verificar antes de encomendar"), "order")):
             if col.button(label, key=f"sec_{mode}", width="stretch") and _allowed("check"):
                 cfg = STORES.get(chosen.store)
                 with st.spinner(t("A verificar o site...")):
@@ -252,7 +252,7 @@ def render_tray(selected_items: list) -> None:
             new_folder = c2.text_input(t("Ou cria uma pasta nova"), key="fav_new_folder")
             target = c3.number_input(t("Preço-alvo (€, 0 = sem alvo)"), min_value=0.0, value=0.0, step=10.0, key="fav_target")
             note = st.text_input(t("Nota (opcional)"), key="fav_note")
-            if st.button(t("⭐ Guardar nos favoritos"), type="primary"):
+            if st.button(t("Guardar nos favoritos"), type="primary"):
                 try:
                     with SessionLocal() as db:
                         add_favorite(db, chosen.store, chosen.external_id, folder_name=new_folder.strip() or folder, owner=OWNER,
@@ -385,7 +385,7 @@ with tab_search:
             for _col, _ex in zip(st.columns(len(EXAMPLES)), EXAMPLES):
                 _col.button(_ex, key=f"ex-{_ex}", on_click=_pick_example, args=(_ex,))
         with SessionLocal() as _db:
-            _recent = [q for q in recent_searches(_db, 5, owner=OWNER) if q not in EXAMPLES]
+            _recent = list(dict.fromkeys(q for q in recent_searches(_db, 5, owner=OWNER) if q not in EXAMPLES))   # sem repetidas: a chave do botão sai do texto
         if _recent:
             st.markdown(f'<div class="uas-recents-label">{ui.esc(t("Pesquisas recentes"))}</div>', unsafe_allow_html=True)
             with st.container(key="recents"):
@@ -406,7 +406,7 @@ with tab_search:
             """Chamada a cada loja que termina (na thread do script, por isso pode atualizar a interface)."""
             bar.progress(done / max(total, 1), text=t("{done}/{total} lojas", done=done, total=total))
             mark = t("{n} artigos", n=n_items) if n_items else (t("sem resultados") if error == NO_RESULTS else t("falhou"))
-            seen_lines.append(f"{'✅' if n_items else '➖'} {store}: {mark}")
+            seen_lines.append(f"**{store}**: {mark}" if n_items else f"{store}: {mark}")
             feed.markdown("\n\n".join(seen_lines[-8:]))
 
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -451,7 +451,12 @@ with tab_search:
                 if not _got:
                     st.warning(t("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes."))
                 else:
-                    run_search_ui(text)
+                    try:
+                        run_search_ui(text)
+                    except Exception:                    # noqa: BLE001 - uma falha numa loja/LLM/BD não pode deixar a página só com um traceback
+                        import logging
+                        logging.getLogger("uas.search").exception("pesquisa falhou")
+                        st.error(t("A pesquisa falhou por um erro inesperado. Tenta de novo daqui a instantes."))
 
     # ---------- Resultados (re-ordenados sem voltar a pesquisar) ----------
     data = st.session_state.get("search")
@@ -545,14 +550,14 @@ with tab_search:
             _t3.download_button(t("Exportar para Excel (CSV)"), data=rows_to_csv(rows).encode("utf-8-sig"),
                                 file_name=f"{slugify(term) or 'pesquisa'}.csv", mime="text/csv", width="stretch")
             _t4.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
-            if _t4.button(t("🔎 Confirmar stock e portes (10 primeiros)"), width="stretch") and _allowed("facts"):
+            if _t4.button(t("Confirmar stock e portes (10 primeiros)"), width="stretch") and _allowed("facts"):
                 with st.spinner(t("A abrir as páginas dos produtos...")):
                     _found, _errs = gather_facts(ranked, STORES, top=10)
                 st.session_state.setdefault("facts", {}).update(_found)
                 st.session_state["facts_errors"] = _errs
                 st.rerun()
             if st.session_state.get("facts"):
-                st.caption(t("✔ {n} páginas de produto verificadas ({m} sem resposta).", n=len(st.session_state["facts"]),
+                st.caption(t("{n} páginas de produto verificadas ({m} sem resposta).", n=len(st.session_state["facts"]),
                              m=len(st.session_state.get("facts_errors", {}))))
 
             if view == "table":
@@ -669,7 +674,7 @@ with tab_fav:
     if _msg:
         (st.success if _kind == "success" else st.error)(t_dyn(_msg))
 
-    if st.button(t("🔄 Atualizar preços agora"), key="refresh_favs") and _allowed("refresh"):
+    if st.button(t("Atualizar preços agora"), key="refresh_favs") and _allowed("refresh"):
         with st.spinner(t("A abrir a página de cada favorito...")):
             with SessionLocal() as _db:
                 _r = refresh_favorites(_db, owner=OWNER)

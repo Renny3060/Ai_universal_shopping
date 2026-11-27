@@ -16,23 +16,25 @@ from backend.schemas.ranking import RankedProduct
 from backend.services.profile import get_profile
 from backend.services.search_service import run_search
 
+MAX_REFINE_ITEMS = 100
+
 router = APIRouter(tags=["pesquisa"])
 
 
 class FilterIn(BaseModel):
     min_total: Optional[float] = None
     max_total: Optional[float] = None
-    stores: list[str] = Field(default_factory=list)
-    conditions: list[str] = Field(default_factory=list)
-    countries: list[str] = Field(default_factory=list)
-    regions: list[str] = Field(default_factory=list)
+    stores: list[str] = Field(default_factory=list, max_length=200)
+    conditions: list[str] = Field(default_factory=list, max_length=20)
+    countries: list[str] = Field(default_factory=list, max_length=100)
+    regions: list[str] = Field(default_factory=list, max_length=20)
     only_own_seller: bool = False
     only_known_shipping: bool = False
     exclude_high_risk_vendors: bool = False
     min_score: float = 0.0
     max_delivery_days: Optional[int] = None
     min_warranty_months: Optional[int] = None
-    text: str = ""
+    text: str = Field("", max_length=200)
 
     def to_spec(self) -> FilterSpec:
         return FilterSpec(**self.model_dump())
@@ -43,7 +45,7 @@ class SearchIn(BaseModel):
     sort: str = "best_value"
     vertical: Optional[str] = "auto"
     use_cache: bool = True
-    regions: Optional[list[str]] = None        # None = usar as do perfil
+    regions: Optional[list[str]] = Field(None, max_length=20)        # None = usar as do perfil
     filters: FilterIn = Field(default_factory=FilterIn)
 
 
@@ -89,7 +91,7 @@ def search(body: SearchIn, db: Session = Depends(get_db)) -> dict:
 
 
 class CompareIn(BaseModel):
-    items: list[RankedProduct]
+    items: list[RankedProduct] = Field(max_length=MAX_ITEMS)      # sem limite, um pedido enorme gastava memória e CPU
 
 
 @router.post("/compare")
@@ -103,7 +105,7 @@ def compare_items(body: CompareIn) -> dict:
 
 
 class RefineIn(BaseModel):
-    items: list[RankedProduct]
+    items: list[RankedProduct] = Field(max_length=MAX_REFINE_ITEMS)
     top: int = Field(10, ge=1, le=30)
 
 

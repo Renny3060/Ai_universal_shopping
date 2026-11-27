@@ -12,6 +12,7 @@ Uso:
 import csv
 import importlib.util
 import json
+import os
 import sys
 
 from rich.console import Console
@@ -28,11 +29,16 @@ REGISTRY = DATA_DIR / "stores_auto.json"
 def load_registry() -> dict:
     if not REGISTRY.exists():
         return {}
-    return json.loads(REGISTRY.read_text(encoding="utf-8"))
+    try:
+        return json.loads(REGISTRY.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:       # não escrever por cima de um registo ilegível: pára e diz porquê
+        raise SystemExit(f"Registo ilegível ({REGISTRY}): {e}. Corrige-o ou apaga-o antes de continuar.")
 
 
 def save_registry(data: dict) -> None:
-    REGISTRY.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = REGISTRY.with_name(REGISTRY.name + ".tmp")     # escrita atómica
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, REGISTRY)
 
 
 def load_generated() -> dict:
@@ -50,7 +56,10 @@ def main() -> None:
         console.print(f"{len(registry)} lojas no registo.")
         return
     if "--remover" in sys.argv:
-        key = sys.argv[sys.argv.index("--remover") + 1]
+        pos = sys.argv.index("--remover") + 1
+        if pos >= len(sys.argv):
+            raise SystemExit("Uso: --remover <chave>")
+        key = sys.argv[pos]
         if registry.pop(key, None) is None:
             console.print(f"[yellow]{key} não está no registo.[/yellow]")
         else:

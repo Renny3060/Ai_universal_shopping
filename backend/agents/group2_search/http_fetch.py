@@ -5,7 +5,7 @@ Só serve em lojas que entregam a lista de produtos no HTML inicial e não bloqu
 se a loja pede prova de que somos humanos, desistimos desta via."""
 import ipaddress
 import random
-import socket
+import time
 from typing import Optional
 
 import httpx
@@ -73,11 +73,17 @@ def fetch_http(url: str, country: str = "PT", timeout: float = DEFAULT_TIMEOUT,
             if declared.isdigit() and int(declared) > MAX_BYTES:
                 raise HttpFetchError(f"resposta demasiado grande ({declared} bytes)", status)
             buf = bytearray()
-            for chunk in resp.iter_bytes():                  # lê aos poucos e pára no limite, em vez de carregar tudo
+            deadline = time.monotonic() + max(timeout, 1.0) * 3      # o timeout do httpx é POR leitura: um servidor que
+            for chunk in resp.iter_bytes():                          # pinga bytes devagar prendia a thread para sempre
                 buf += chunk
                 if len(buf) > MAX_BYTES:
                     raise HttpFetchError(f"resposta demasiado grande (> {MAX_BYTES} bytes)", status)
-            html = bytes(buf).decode(resp.encoding or "utf-8", errors="replace")
+                if time.monotonic() > deadline:
+                    raise HttpFetchError("resposta demasiado lenta (prazo total excedido)", status)
+            try:
+                html = bytes(buf).decode(resp.encoding or "utf-8", errors="replace")
+            except LookupError:                                      # charset inventado no cabeçalho
+                html = bytes(buf).decode("utf-8", errors="replace")
     except BlockedAddress as e:
         raise BlockedHostError(str(e)) from e                 # NÃO é "o pedido simples não serviu": o chamador não pode tentar o browser
     except httpx.HTTPError as e:

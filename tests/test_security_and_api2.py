@@ -1,4 +1,5 @@
 import json
+import socket
 
 import httpx
 import pytest
@@ -32,18 +33,18 @@ def test_guarda_recusa_enderecos_internos(url):
 
 
 def test_guarda_recusa_dominio_que_resolve_para_ip_privado(monkeypatch):
-    monkeypatch.setattr(http_fetch.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.1.2.3", 443))])
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.1.2.3", 443))])
     with pytest.raises(httpx.RequestError):
         _guard_public_host(req("https://parece-inofensivo.example/"))
 
 
 def test_guarda_aceita_ip_publico(monkeypatch):
-    monkeypatch.setattr(http_fetch.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 443))])
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 443))])
     _guard_public_host(req("https://shop.test/"))
 
 
 def test_redirecionamento_para_rede_interna_e_recusado(monkeypatch):
-    monkeypatch.setattr(http_fetch.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 443))])
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 443))])
     reached = []
 
     def handler(request):

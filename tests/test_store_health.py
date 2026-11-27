@@ -89,3 +89,14 @@ def test_outro_dominio_e_extra_domains():
 def test_precos_simbolicos():
     ok, reasons = check_plausibility(_items(price=lambda i: 0.5 + i * 0.01), "https://www.loja.pt")
     assert not ok and "muitos preços abaixo de 1 €" in reasons
+
+
+def test_registos_em_paralelo_nao_perdem_contagens(tmp_path):
+    """As lojas são pesquisadas em threads: sem trinco, o ler-alterar-gravar perdia execuções (e o ficheiro podia ficar truncado)."""
+    from concurrent.futures import ThreadPoolExecutor
+    health, auto = _setup(tmp_path)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda _: h.record("loja_a", 3, path=health, auto_path=auto), range(80)))
+    s = h.status(health)["loja_a"]
+    assert s["runs"] == 80 and s["ok_runs"] == 80
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []

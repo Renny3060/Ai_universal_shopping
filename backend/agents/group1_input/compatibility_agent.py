@@ -64,9 +64,9 @@ def detect_cpu_socket(cpu: str) -> Optional[str]:
 
 def detect_board_socket(board: str) -> Optional[str]:
     t = board.lower()
-    for sock in ("am4", "am5", "lga1200", "lga1700", "lga1851"):
-        if sock in t.replace(" ", ""):
-            return sock.upper()
+    m = re.search(r"(?<![a-z0-9])(am[45]|lga\s?(?:1200|1700|1851))(?![a-z0-9])", t)   # "dram4" não é AM4
+    if m:
+        return re.sub(r"\s", "", m.group(1)).upper()
     return _first_match(BOARD_SOCKET_RULES, board)
 
 
@@ -78,7 +78,8 @@ def detect_ram_type(text: str) -> Optional[str]:
 def gpu_min_psu(gpu: str) -> Optional[int]:
     t = gpu.lower()
     for key, watts in GPU_MIN_PSU:
-        if key in t:
+        # sem dígitos colados ("15060") e sem moeda a seguir ("até 4060€" é um preço, não uma GPU)
+        if re.search(rf"(?<![\d.,]){re.escape(key)}(?![\d])(?!\s*(?:€|eur))", t):
             return watts
     return None
 
@@ -99,11 +100,16 @@ def check_compatibility(parts: dict) -> CompatibilityReport:
     if socket and ram_type and ram_type not in SOCKET_RAM.get(socket, set()):
         issues.append(f"Memória {ram_type} não suportada em {socket}.")
 
-    if parts.get("gpu") and parts.get("psu_watts"):
+    try:
+        psu_watts = float(parts.get("psu_watts") or 0)      # tolera "750" ou "750W" vindos como texto
+    except (TypeError, ValueError):
+        m = re.search(r"\d+(?:[.,]\d+)?", str(parts.get("psu_watts")))
+        psu_watts = float(m.group(0).replace(",", ".")) if m else 0.0
+    if parts.get("gpu") and psu_watts:
         needed = gpu_min_psu(parts["gpu"])
-        if needed and parts["psu_watts"] < needed:
+        if needed and psu_watts < needed:
             issues.append(
-                f"Fonte de {parts['psu_watts']}W abaixo do recomendado ({needed}W) para esta GPU."
+                f"Fonte de {psu_watts:g}W abaixo do recomendado ({needed}W) para esta GPU."
             )
 
     if not cpu_sock and parts.get("cpu"):

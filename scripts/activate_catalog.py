@@ -1,7 +1,7 @@
 """Ativa lojas do catálogo em massa, sem configuração manual: sonda cada domínio (probe_site).
 
 Fase 1 (HTTP, rápida, em paralelo): lojas que servem a pesquisa a clientes sem browser.
-Fase 2 (--browser): lojas que recusaram HTTP, com o browser (mais lenta; poucos em paralelo).
+Fase 2 (--browser): lojas que abrem mas cuja pesquisa só aparece com JavaScript (nunca as bloqueadas).
 
 Escreve:
   data/stores_probed.json   lojas ativas (entram em STORES no arranque)
@@ -16,6 +16,7 @@ Uso:
 """
 import csv
 import json
+import os
 import sys
 import threading
 import time
@@ -47,7 +48,9 @@ def _read_json(path: Path) -> dict:
 
 
 def _write_json(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")          # escrita atómica: um Ctrl+C a meio não deixa o JSON truncado
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def unique_key(name: str, country: str, taken: set[str]) -> str:
@@ -157,7 +160,9 @@ def main() -> int:
     console.print(f"\nFase 1 em {time.time() - t0:.0f}s:", dict(c1))
 
     if "--browser" in args:
-        retry = [r for r in rows if status.get(host_of(r["url_inicial"]), {}).get("state") in (BLOCKED, NO_SEARCH)]
+        # Só as lojas que ABRIRAM mas cuja pesquisa é desenhada por JavaScript (sem_pesquisa). As bloqueadas (403/429,
+        # Cloudflare...) ficam de fora de propósito: abrir-lhes um browser seria contornar a recusa da loja.
+        retry = [r for r in rows if status.get(host_of(r["url_inicial"]), {}).get("state") == NO_SEARCH]
         console.print(f"\nFase 2 (browser): {len(retry)} lojas, {min(4, workers)} em paralelo.")
         t1 = time.time()
         c2 = run_phase(retry, min(4, workers), True, status, probed)

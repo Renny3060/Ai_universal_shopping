@@ -21,6 +21,7 @@ from backend.config import settings
 TTL_S = 24 * 3600
 RETRY_AFTER_S = 600
 MAX_BYTES = 512 * 1024
+MAX_ORIGINS = 2000                  # tecto da cache (origens vêm de URLs externas): ao passar, descarta as expiradas e, se preciso, as mais antigas
 FETCH_TIMEOUT_S = 5.0
 DEFAULT_AGENT = "UniversalShoppingBot"
 
@@ -141,6 +142,11 @@ class RobotsPolicy:
         else:                                                               # 4xx: sem robots.txt utilizável -> permitido
             parser, allow_all, ttl = None, True, TTL_S
         with self._lock:
+            if len(self._cache) >= MAX_ORIGINS and origin not in self._cache:
+                for k in [k for k, v in self._cache.items() if v[0] <= now]:
+                    del self._cache[k]
+                while len(self._cache) >= MAX_ORIGINS:
+                    del self._cache[next(iter(self._cache))]
             self._cache[origin] = (now + ttl, parser, allow_all)
         return parser, allow_all
 

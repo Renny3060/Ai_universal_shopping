@@ -43,7 +43,7 @@ def apply_facts(item: RankedProduct, facts: PageFacts, store_cfg: dict) -> Ranke
     if facts.delivery_days is not None:
         item.delivery_days, item.delivery_estimated = facts.delivery_days, False
 
-    if (facts.price and (facts.currency or "EUR").upper() == (p.currency or "EUR").upper()
+    if (facts.price and p.price and (facts.currency or "EUR").upper() == (p.currency or "EUR").upper()
             and abs(facts.price - p.price) / p.price > PRICE_TOLERANCE):
         item.warnings.append(f"Preço na página ({facts.price:.2f}) difere da listagem ({p.price:.2f}).")
 

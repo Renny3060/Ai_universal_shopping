@@ -95,6 +95,19 @@ def _limpa_cache_ollama():
     ss._cache.update(at=0.0, value=None)
 
 
+def test_ollama_fecha_o_cliente_que_abriu_e_aguenta_json_inesperado(monkeypatch):
+    closed = []
+
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        def get(self, url):
+            return httpx.Response(200, json=["nao", "e", "um", "objeto"], request=httpx.Request("GET", url))
+        def close(self): closed.append(1)
+    monkeypatch.setattr(ss.httpx, "Client", FakeClient)
+    st = ss.ollama_status("http://x", "m", force=True)
+    assert st.online is False and closed == [1]
+
+
 def test_ollama_ligado_com_e_sem_o_modelo():
     ok = ss.ollama_status("http://x", "llama3.1:8b", force=True,
                           client=_client(lambda r: httpx.Response(200, json={"models": [{"name": "llama3.1:8b"}]})))

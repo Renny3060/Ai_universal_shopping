@@ -92,7 +92,9 @@ def extract_spec(title: str, attribute: str) -> Optional[float]:
             if 10 <= float(m.group(1).replace(",", ".")) <= 100
         }
     else:
-        kind = _KIND_OF_ATTR[attribute]
+        kind = _KIND_OF_ATTR.get(attribute)
+        if kind is None:
+            return None                # atributo não suportado
         values = {v for k, v in _size_values(title) if k == kind}
     return values.pop() if len(values) == 1 else None
 

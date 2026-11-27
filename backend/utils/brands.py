@@ -103,7 +103,7 @@ BRANDS: dict[str, tuple[str, ...]] = {
 
 def fold(text: str) -> str:
     """Minúsculas e sem acentos."""
-    nfd = unicodedata.normalize("NFD", text.lower())
+    nfd = unicodedata.normalize("NFD", (text or "").lower())
     return "".join(c for c in nfd if unicodedata.category(c) != "Mn")
 
 

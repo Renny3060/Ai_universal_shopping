@@ -206,6 +206,16 @@ def test_um_erro_numa_conta_nao_para_as_outras(db):
     assert nt.notify_all(db, flaky) == {BRUNO: 1}
 
 
+def test_erro_inesperado_numa_conta_nao_para_as_outras(db):
+    _with_alert(db, ANA, "p0")
+    _with_alert(db, BRUNO, "p1")
+
+    def explodes(to, subject, body):
+        if to == ANA:
+            raise RuntimeError("bug qualquer")
+    assert nt.notify_all(db, explodes) == {BRUNO: 1}
+
+
 def test_dono_local_nunca_recebe_email(db):
     _with_alert(db, LOCAL_OWNER, "p0")
     box = Outbox()

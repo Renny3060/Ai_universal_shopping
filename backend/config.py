@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Optional
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -23,12 +23,12 @@ class Settings(BaseSettings):
 
     # ---------- APIs oficiais (opcionais): ver official_apis.py e public_apis.py ----------
     ebay_client_id: str = ""
-    ebay_client_secret: str = ""
-    bestbuy_api_key: str = ""
-    serpapi_key: str = ""            # Google Shopping via SerpApi (serpapi.com, plano gratuito)
-    serper_key: str = ""             # Google Shopping via Serper (serper.dev, plano gratuito)
-    google_books_api_key: str = ""
-    etsy_api_key: str = ""
+    ebay_client_secret: str = Field("", repr=False)
+    bestbuy_api_key: str = Field("", repr=False)
+    serpapi_key: str = Field("", repr=False)     # Google Shopping via SerpApi (serpapi.com, plano gratuito)
+    serper_key: str = Field("", repr=False)      # Google Shopping via Serper (serper.dev, plano gratuito)
+    google_books_api_key: str = Field("", repr=False)
+    etsy_api_key: str = Field("", repr=False)
     paid_api_daily_limit: int = 80   # pedidos por dia a cada API com quota (evita gastar o plano gratuito num dia)
 
     # ---------- Modo de funcionamento ----------
@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     scraper_user_agent: str = ""         # vazio = identidade de browser; preenche para te identificares (ex.: "MeuSite/1.0 (+https://...)")
 
     # ---------- API ----------
-    api_key: str = ""                    # vazio = API aberta (só aceitável em local); obrigatório em produção
+    api_key: str = Field("", repr=False)  # vazio = API aberta (só aceitável em local); obrigatório em produção. repr=False: não aparece em logs
     api_enabled: bool = True
     trust_proxy: bool = False            # True só atrás de um proxy teu (Caddy/Nginx): usa X-Forwarded-For para o IP real
 
@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
-    smtp_password: str = ""
+    smtp_password: str = Field("", repr=False)
     smtp_from: str = ""
     smtp_starttls: bool = True
 

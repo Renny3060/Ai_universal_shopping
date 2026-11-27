@@ -223,3 +223,26 @@ def test_perfil_guarda_a_lingua_e_recusa_invalidas():
         assert (p.prefs.language, p.country, p.currency) == ("es", "BR", "BRL")
         with pytest.raises(ProfileError):
             update_profile(db, owner="i18n@teste.pt", prefs={"language": "xx"})
+
+
+def test_todas_as_chaves_de_t_na_interface_existem_nos_catalogos():
+    """Todo o t("literal") de frontend/*.py tem tradução em en e es (senão a interface mistura línguas)."""
+    import ast
+    from pathlib import Path
+    from backend.locales.en import CATALOG as EN
+    from backend.locales.es import CATALOG as ES
+    missing = []
+    for f in (Path(__file__).resolve().parent.parent / "frontend").glob("*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "t" and n.args
+                    and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
+                s = n.args[0].value
+                if s not in EN or s not in ES:
+                    missing.append((f.name, n.lineno, s[:60]))
+    assert not missing, missing
+
+
+def test_catalogos_en_e_es_tem_as_mesmas_chaves():
+    from backend.locales.en import CATALOG as EN
+    from backend.locales.es import CATALOG as ES
+    assert set(EN) == set(ES)

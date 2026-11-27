@@ -6,6 +6,7 @@ de referência, podem estar desatualizadas e o resultado fica marcado como tal).
 Moeda desconhecida -> None: o artigo NÃO deve entrar no ranking (um preço em moeda errada é pior que nenhum)."""
 import json
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -13,10 +14,12 @@ from typing import Optional
 import httpx
 
 from backend.config import DATA_DIR
+from backend.services.atomic_io import write_text_atomic
 
 FILE = DATA_DIR / "fx_rates.json"
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 MAX_AGE_S = 24 * 3600
+RETRY_AFTER_FAIL_S = 600       # depois de uma falha do BCE não se volta a tentar logo (cada tentativa bloqueia até 6 s)
 
 # Unidades de moeda estrangeira por 1 EUR. Só para quando não há taxas do BCE.
 FALLBACK_RATES = {
@@ -39,6 +42,8 @@ COUNTRY_CURRENCY = {
 # currency_for_country devolve "EUR" e o chamador deve exigir moeda explícita nestes casos.
 
 _mem: Optional[dict] = None
+_last_fail: float = float("-inf")
+_refresh_lock = threading.Lock()
 
 
 def _read(path: Path) -> Optional[dict]:
@@ -59,19 +64,21 @@ def parse_ecb(xml: str) -> dict[str, float]:
 
 def refresh(path: Optional[Path] = None, now: Optional[float] = None) -> bool:
     """Descarrega as taxas do BCE. True se atualizou; False se falhou (as antigas ficam)."""
-    global _mem
+    global _mem, _last_fail
     path = path or FILE
     try:
         resp = httpx.get(ECB_URL, timeout=6.0, follow_redirects=True)
         resp.raise_for_status()
         rates = parse_ecb(resp.text)
     except (httpx.HTTPError, ValueError):
+        _last_fail = time.monotonic()
         return False
     if len(rates) < 10:
+        _last_fail = time.monotonic()
         return False
     data = {"fetched_at": time.time() if now is None else now, "source": "ECB", "rates": rates}
     try:
-        path.write_text(json.dumps(data), encoding="utf-8")
+        write_text_atomic(path, json.dumps(data))
     except OSError:
         pass
     if path == FILE:
@@ -88,9 +95,13 @@ def get_rates(path: Optional[Path] = None, now: Optional[float] = None, allow_re
     if path == FILE and data is not None:
         _mem = data
     fresh = data is not None and now - data.get("fetched_at", 0) < MAX_AGE_S
-    if not fresh and allow_refresh and refresh(path, now):
-        data = _mem if path == FILE else _read(path)
-        fresh = True
+    if not fresh and allow_refresh and time.monotonic() - _last_fail >= RETRY_AFTER_FAIL_S:
+        with _refresh_lock:                                  # várias threads com taxas velhas: só uma vai à rede
+            if path == FILE and _mem is not None and now - _mem.get("fetched_at", 0) < MAX_AGE_S:
+                data, fresh = _mem, True                     # outra thread já renovou enquanto esperávamos
+            elif time.monotonic() - _last_fail >= RETRY_AFTER_FAIL_S and refresh(path, now):
+                data = _mem if path == FILE else _read(path)
+                fresh = True
     if data is None:
         return {"rates": dict(FALLBACK_RATES), "source": "aproximadas", "fetched_at": None}
     return {"rates": {**FALLBACK_RATES, **data["rates"]}, "source": "ECB" if fresh else "ECB (antigas)",

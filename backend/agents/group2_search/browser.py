@@ -13,7 +13,9 @@ import os
 import random
 import threading
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -104,6 +106,9 @@ def _polite_gap(url: str) -> None:
             gap = random.uniform(*HOST_GAP_S)
             wait = max(0.0, last + gap - now)
         _last_hit[host] = now + wait
+        if len(_last_hit) > 2000:                         # não cresce sem limite com milhares de domínios
+            for h in [h for h, t in _last_hit.items() if t < now - 60]:
+                del _last_hit[h]
     if wait:
         time.sleep(wait)
 
@@ -183,10 +188,16 @@ def fetch_html(url: str, wait_selector: Optional[str] = None,
                save_as: Optional[str] = None, timeout_ms: int = 30000,
                headless: bool = True) -> str:
     """Devolve o HTML já renderizado da página, usando um browser partilhado do conjunto."""
+    if urlsplit(url).scheme.lower() not in ("http", "https"):      # nunca file://, javascript:, chrome://...
+        raise BlockedPage(f"esquema não permitido: {urlsplit(url).scheme or url[:20]!r}")
     _polite_gap(url)
     if headless:
         future = _get_pool().submit(_fetch_in_worker, url, wait_selector, timeout_ms, True)
-        html = future.result(timeout=timeout_ms / 1000 + 60)
+        try:
+            html = future.result(timeout=timeout_ms / 1000 + 60)
+        except FuturesTimeout:
+            future.cancel()                     # se ainda estava na fila, não chega a ocupar um browser
+            raise
     else:                                       # modo visível (diagnóstico): browser próprio, descartável
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=False)
@@ -200,7 +211,7 @@ def fetch_html(url: str, wait_selector: Optional[str] = None,
                 browser.close()
 
     if save_as:
-        (DEBUG_DIR / save_as).write_text(html, encoding="utf-8")
+        (DEBUG_DIR / Path(save_as).name).write_text(html, encoding="utf-8")      # só o nome: sem ../ vindo do nome da loja
     return html
 
 

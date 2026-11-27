@@ -217,8 +217,9 @@ def probe_site(
             return result
         result.detail = why
 
-    # 4. Browser (lento): só os modelos que o próprio site anuncia + 2 padrões comuns.
-    if browser_fetch is not None:
+    # 4. Browser (lento): só os modelos que o próprio site anuncia + 2 padrões comuns. Só em lojas que abriram por HTTP
+    #    (a pesquisa é desenhada por JavaScript); uma loja que recusou (403, 429...) não é contornada com um browser.
+    if browser_fetch is not None and home_ok:
         tpl, how, n, why = _probe_with(browser_fetch, name, base_url, term, country, currency, max_probes=BROWSER_PROBES)
         if tpl:
             result.state, result.mode, result.template, result.how, result.n_products = ACTIVE, "browser", tpl, how, n

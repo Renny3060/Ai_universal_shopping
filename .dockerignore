@@ -10,6 +10,11 @@
 .streamlit/secrets.toml
 secrets.toml
 *.pem
+*.key
+*.p12
+id_rsa*
+.claude
+graphify-out
 
 venv
 .venv

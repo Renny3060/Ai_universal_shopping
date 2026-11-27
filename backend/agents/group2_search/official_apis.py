@@ -8,6 +8,7 @@ Chaves (no .env, que nunca vai para o Git):
   EBAY_CLIENT_ID / EBAY_CLIENT_SECRET   -> https://developer.ebay.com (conta gratuita, "Application Keys", Production)
   BESTBUY_API_KEY                       -> https://developer.bestbuy.com (gratuito)"""
 import base64
+import math
 import threading
 import time
 from typing import Any, Optional
@@ -86,7 +87,7 @@ def parse_ebay(data: dict, country: str) -> list[dict]:
             value = float(price.get("value"))
         except (TypeError, ValueError):
             continue
-        if value <= 0 or not it.get("title") or not it.get("itemWebUrl"):
+        if not math.isfinite(value) or value <= 0 or not it.get("title") or not it.get("itemWebUrl"):
             continue
         ship = None
         opts = it.get("shippingOptions") or []
@@ -94,6 +95,8 @@ def parse_ebay(data: dict, country: str) -> list[dict]:
             try:
                 ship = float(opts[0]["shippingCost"]["value"])
             except (TypeError, ValueError, KeyError):
+                ship = None
+            if ship is not None and (not math.isfinite(ship) or ship < 0):
                 ship = None
         seller = it.get("seller") or {}
         try:
@@ -171,11 +174,14 @@ class OfficialApiScraper(BaseScraper):
             raw = self._call(keywords)
         except httpx.HTTPStatusError as e:
             logger.warning(f"{self.store}: API recusou ({e.response.status_code})")
-            raise
+            # A mensagem original traz o URL completo, com a chave (api_key=, apiKey=, key=): iria para os erros mostrados ao utilizador.
+            raise httpx.HTTPStatusError(f"HTTP {e.response.status_code} de {e.request.url.host}",
+                                        request=e.request, response=e.response) from None
         items: list[ProductResult] = []
-        table = fx.get_rates() if any((r["currency"] or "EUR").upper() != "EUR" for r in raw) else None
+        default_cur = self.cfg.get("currency", "EUR")
+        table = fx.get_rates() if any((r["currency"] or default_cur).upper() != "EUR" for r in raw) else None
         for r in raw:
-            cur = (r["currency"] or self.cfg.get("currency", "EUR")).upper()
+            cur = (r["currency"] or default_cur).upper()
             price, ship, original = r["price"], r["shipping"], None
             if cur != "EUR":
                 conv = fx.to_eur(price, cur, table)

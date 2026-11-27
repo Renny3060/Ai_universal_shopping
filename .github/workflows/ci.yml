@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:                  # um push novo cancela a corrida anterior do mesmo ramo
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   testes:
     runs-on: ubuntu-latest
@@ -23,6 +27,12 @@ jobs:
         run: |
           pip install -r requirements.txt
           playwright install --with-deps chromium
+
+      - name: Auditoria de vulnerabilidades das dependências (informativa)
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
 
       - name: Testes (inclui a app inteira em cada modo)
         run: python -m pytest -q
@@ -41,6 +51,10 @@ jobs:
       - name: O utilizador do contentor não é root
         run: |
           test "$(docker run --rm --entrypoint id universal-shopping:ci -u)" != "0"
+
+      - name: A imagem não leva segredos nem testes
+        run: |
+          docker run --rm --entrypoint sh universal-shopping:ci -c 'test ! -e /app/.env && test ! -e /app/.streamlit/secrets.toml && test ! -e /app/tests'
 
       - name: O Chromium arranca dentro do contentor
         run: |

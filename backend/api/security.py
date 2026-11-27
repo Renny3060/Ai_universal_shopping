@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.agents.group2_search.stores import STORES
 from backend.schemas.ranking import RankedProduct
@@ -11,8 +11,8 @@ router = APIRouter(prefix="/security", tags=["segurança"])
 
 
 class CheckIn(BaseModel):
-    url: str
-    store: Optional[str] = None
+    url: str = Field(max_length=2048)
+    store: Optional[str] = Field(None, max_length=100)
     live: bool = True
 
 

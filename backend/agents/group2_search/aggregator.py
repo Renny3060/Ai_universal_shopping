@@ -13,6 +13,7 @@ from backend.services import store_health
 from backend.services.robots import RobotsDisallowed
 from backend.services.regions import country_region, store_region, stores_in_regions
 from backend.services.price_tracker import save_results
+from backend.utils.term_match import is_category_word, number_in, query_terms, title_tokens, word_in
 
 # Sufixos que mudam o modelo (5060 Ti, 7600 XT, 4070 Super...)
 _SUFFIX = r"(ti|super|xtx|xt)\b"
@@ -41,15 +42,15 @@ TIMEOUT_MSG = "Tempo esgotado: a loja demorou demasiado (continua a carregar par
 NOT_REACHED_MSG = "Não chegou a ser pesquisada (tempo esgotado)."
 EMPTY_SUSPECT = "Possível bloqueio: a loja não devolveu produtos (página vazia)."
 
-def _words_ok(title: str, query: str) -> bool:
-    """Termos sem números (ex.: 'golf gti', 'capacete'): cada palavra tem de estar no título.
-    Ignora palavras curtas e stopwords; tolera plural simples ('capacetes' casa 'capacete')."""
-    t = _fold(title)
-    for w in re.findall(r"[a-z]+", _fold(query)):
-        if len(w) < 3 or w in _STOPWORDS:
+def _words_ok(title: str, query: str, categories_optional: bool = False) -> bool:
+    """Cada palavra significativa do pedido tem de estar no título como PALAVRA INTEIRA (ou um sinónimo noutra
+    língua; plural simples tolerado). Palavras descritivas (novo, barato, polegadas...) não contam.
+    categories_optional: com um número de modelo no pedido, palavras de categoria ("placa gráfica") podem faltar."""
+    tokens = title_tokens(title)
+    for w in query_terms(query):
+        if categories_optional and is_category_word(w):
             continue
-        stem = w[:-1] if len(w) > 4 and w.endswith("s") else w
-        if stem not in t:
+        if not word_in(w, tokens):
             return False
     return True
 
@@ -74,13 +75,20 @@ def _short_ok(title: str, query: str) -> bool:
 
 
 def _any_word_ok(title: str, query: str) -> bool:
-    """Pelo menos uma palavra significativa do termo no título (plural simples tolerado).
+    """Pelo menos uma palavra significativa do termo no título (palavra inteira, plural/sinónimo tolerados).
     Termos sem palavras significativas não filtram nada."""
-    t = _fold(title)
-    words = [w for w in re.findall(r"[a-z]+", _fold(query)) if len(w) >= 3 and w not in _STOPWORDS]
+    words = query_terms(query)
     if not words:
         return True
-    return any((w[:-1] if len(w) > 4 and w.endswith("s") else w) in t for w in words)
+    tokens = title_tokens(title)
+    return any(word_in(w, tokens) for w in words)
+
+
+def _model_in(token: str, title: str) -> bool:
+    """Número de modelo no título: "5060" não casa com "50600"; "5060ti" casa com "5060 Ti"."""
+    if number_in(token, title):
+        return True
+    return any(c.isalpha() for c in token) and token in re.sub(r"[\s-]+", "", _fold(title))
 
 def relevant(title: str, keywords: str, trust_words: bool = False) -> bool:
     """Os números de modelo da pesquisa (ex.: 5060, 4060) têm de aparecer no título.
@@ -98,7 +106,7 @@ def relevant(title: str, keywords: str, trust_words: bool = False) -> bool:
     ]
 
     for m in must:
-        if m not in t:
+        if not _model_in(m, title):
             return False
         q_suffix = re.search(rf"{re.escape(m)}\s*{_SUFFIX}", q)
         t_suffix = re.search(rf"{re.escape(m)}\s*{_SUFFIX}", t)
@@ -107,14 +115,16 @@ def relevant(title: str, keywords: str, trust_words: bool = False) -> bool:
                 return False
         elif t_suffix:
             return False
-    if not any(any(c.isdigit() for c in m) for m in tokens):
-        if trust_words:
-            return _any_word_ok(title, keywords)
-        return _words_ok(title, keywords) and _short_ok(title, keywords)
-    # Com um número de modelo a sério (5060, 16gb, x5) o título já é filtrado acima; com só
-    # números soltos (ex.: 'audi tt 2.0') as siglas de 2 letras também contam.
+    has_digits = any(any(c.isdigit() for c in m) for m in tokens)
+    if trust_words:
+        return True if has_digits else _any_word_ok(title, keywords)
+    # Com um número de modelo a sério (5060, 16gb, x5) as palavras de categoria podem faltar ("placa gráfica
+    # rtx 5060" aceita "MSI GeForce RTX 5060"), mas as outras continuam exigidas ("iphone 15 pro" exige "pro").
     has_model = any(any(c.isdigit() for c in m) and len(m) >= 3 for m in tokens)
-    return True if (has_model or trust_words) else _short_ok(title, keywords)
+    if not _words_ok(title, keywords, categories_optional=has_model):
+        return False
+    # Com só números soltos (ex.: 'audi tt 2.0') as siglas de 2 letras também contam.
+    return True if has_model else _short_ok(title, keywords)
 
 
 def search_all(

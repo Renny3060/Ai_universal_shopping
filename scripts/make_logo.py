@@ -8,7 +8,7 @@ logo-mark.svg, logo.svg (com o nome), PNGs (32 a 512 px) e universal-shopping.ic
 import shutil
 from pathlib import Path
 
-NAVY, BLUE, BLUE_LIGHT, WHITE = "#0E1A3A", "#2B50FF", "#6F8CFF", "#FFFFFF"
+NAVY, BLUE, BLUE_LIGHT, WHITE = "#16201B", "#1E6B4F", "#FFD43B", "#FFFFFF"   # tinta, verde-garrafa, amarelo da etiqueta
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "frontend" / "static" / "brand"

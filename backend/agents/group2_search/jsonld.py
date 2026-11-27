@@ -1,4 +1,5 @@
 import json
+import math
 from typing import Any, Iterator, Optional
 from urllib.parse import urljoin
 
@@ -8,6 +9,10 @@ from backend.agents.group2_search.html_scripts import script_blocks
 from backend.utils.parsing import parse_price
 
 JSONLD_SELECTOR = 'script[type="application/ld+json"]'
+
+
+def _http_url(url: str):
+    return url if url.lower().startswith(("http://", "https://")) else None
 
 
 def _as_list(value: Any) -> list:
@@ -42,10 +47,10 @@ def _price_of(offers: Any) -> tuple[Optional[float], Optional[str], bool]:
         if not isinstance(offer, dict) or "AggregateOffer" in _types(offer):
             continue
         raw = offer.get("price")
-        if raw is None:
+        if raw is None or isinstance(raw, bool):
             continue
         price = float(raw) if isinstance(raw, (int, float)) else parse_price(str(raw))
-        if not price or price <= 0:
+        if not price or price <= 0 or not math.isfinite(price):      # json.loads aceita NaN/Infinity
             continue
         availability = str(offer.get("availability", "")).lower()
         in_stock = not any(w in availability for w in ("outofstock", "soldout", "discontinued"))
@@ -83,7 +88,7 @@ def _extract_products(html: str, base_url: str = "", soup: Optional[BeautifulSou
             if not (name and url and price):
                 continue
             full_url = urljoin(base_url, str(url))
-            if full_url in seen:
+            if not full_url.lower().startswith(("http://", "https://")) or full_url in seen:   # sem javascript:/data:
                 continue
             seen.add(full_url)
             image = prod.get("image")
@@ -96,7 +101,7 @@ def _extract_products(html: str, base_url: str = "", soup: Optional[BeautifulSou
                 "url": full_url,
                 "price": price,
                 "currency": currency or "EUR",
-                "image": urljoin(base_url, str(image)) if image else None,
+                "image": _http_url(urljoin(base_url, str(image))) if image else None,
                 "external_id": str(prod.get("sku") or prod.get("productID") or ""),
                 "in_stock": in_stock,
             })

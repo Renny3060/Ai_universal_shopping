@@ -18,6 +18,7 @@ from typing import Optional
 
 from backend.schemas.ranking import RankedProduct, RejectedProduct
 from backend.utils.query_cleaning import clean_search_term
+from backend.utils.term_match import is_category_word, title_tokens, word_in
 
 _STOPWORDS = {"de", "da", "do", "das", "dos", "para", "com", "the", "and", "por", "um", "uma",
               "em", "ate", "mais", "menos", "max", "maximo", "euros", "euro"}
@@ -56,6 +57,18 @@ _CONSUMABLE_WORDS = [
     "filtro", "filtros", "filter", "filters", "bateria", "baterias", "battery", "pilha", "pilhas",
     "lamina", "laminas", "blade", "blades", "escova", "escovas", "brush", "lampada", "lampadas", "bulb",
 ]
+# Nomes de acessórios que, quando vêm ANTES das palavras pedidas, dizem que o artigo é o acessório:
+# "Capa Spigen iPhone 15", "Película Vidro Temperado Galaxy S24", "Carregador Samsung 25W" (pedido "samsung galaxy").
+_LEADING_ACCESSORIES = [
+    "capa", "capas", "funda", "fundas", "case", "cover", "coque", "hulle", "pelicula", "peliculas", "protetor",
+    "protector", "protecteur", "vidro", "cristal", "tempered", "screen protector", "carregador", "carregadores",
+    "charger", "cargador", "chargeur", "cabo", "cabos", "cable", "adaptador", "adapter", "adaptateur",
+    "suporte", "soporte", "stand", "mount", "bolsa", "mala", "estojo", "sleeve", "skin", "bracelete",
+    "correia", "strap", "band", "pulseira", "mochila", "comando", "controlador", "teclado para",
+    "caso", "patins", "skates", "feet", "fita", "fitas", "grip", "grips", "tape", "almofada", "base",
+    "tapete", "mousepad", "refil",
+]
+
 # A peça de substituição só é rejeitada em tecnologia: em carros e motos as peças são o que se procura.
 _PARTS_LABEL = "peça de substituição"
 
@@ -88,23 +101,54 @@ def _word_in(text: str, word: str) -> bool:
 
 
 def _asks_for(query_norm: str, word: str) -> bool:
-    return _stem(word) in query_norm
+    # palavra inteira (plural tolerado): "lego" não está em "legion", "toy" não está em "toyota"
+    return re.search(rf"(?<![a-z0-9]){re.escape(_stem(word))}(?:e?s)?(?![a-z0-9])", query_norm) is not None
 
 
 def _accessory_reason(title_norm: str, words: list[str]) -> Optional[str]:
-    """Rejeita quando nenhuma palavra do pedido aparece antes do "para"/"compatível com"."""
+    """Acessório "para <o artigo pedido>". Rejeita quando, antes do "para"/"compatível com", não há palavras do
+    pedido, OU só há palavras que se repetem depois (a marca: "Logitech Para o Logitech G502, patins de PTFE")."""
     if not words:
         return None
     m = _ACCESSORY_MARKER.search(title_norm)
     if not m:
         return None
-    head = title_norm[:m.start()]
-    if any(_stem(w) in head for w in words):
+    head_tokens, tail_tokens = title_tokens(title_norm[:m.start()]), title_tokens(title_norm[m.end():])
+    in_tail = {w for w in words if word_in(w, tail_tokens)}
+    if not in_tail:
         return None
-    tail = title_norm[m.end():]
-    if not any(_stem(w) in tail for w in words):
+    in_head = {w for w in words if word_in(w, head_tokens)}
+    if in_head and not in_head <= in_tail:
         return None
-    return f"acessório \"{m.group(0)}\" (a palavra pedida só aparece depois de \"{m.group(0)}\")"
+    return f"acessório \"{m.group(0)}\" (o artigo pedido só aparece depois de \"{m.group(0)}\")"
+
+
+def _first_position(title_norm: str, words: list[str]) -> Optional[int]:
+    """Posição da 1.ª palavra do título que é uma das `words` (ou sinónimo, plural tolerado)."""
+    for m in re.finditer(r"[a-z0-9]+", title_norm):
+        toks = title_tokens(m.group(0))
+        if any(word_in(w, toks) for w in words):
+            return m.start()
+    return None
+
+
+def _leading_accessory_reason(title_norm: str, query_norm: str, words: list[str]) -> Optional[str]:
+    """Um acessório aparece antes do artigo pedido e o pedido não o menciona ("Capa iPhone 15",
+    "Logitech cabo usb mouse"). A âncora é o NOME do artigo (rato, monitor...), se o pedido tiver um; senão a
+    1.ª palavra pedida. Assim a marca à frente ("Logitech ...") não esconde o acessório."""
+    if not words:
+        return None
+    nouns = [w for w in words if is_category_word(w)]
+    anchor = _first_position(title_norm, nouns) if nouns else None
+    if anchor is None:
+        anchor = _first_position(title_norm, words)
+    if anchor is None:
+        return None
+    head = title_norm[:anchor]
+    for acc in _LEADING_ACCESSORIES:
+        if _word_in(head, acc) and not _asks_for(query_norm, acc.split()[0]):
+            return f"acessório \"{acc}\" (vem antes do artigo pedido)"
+    return None
 
 
 def _non_item_reason(title_norm: str, query_norm: str, vertical: Optional[str]) -> Optional[str]:
@@ -128,7 +172,8 @@ def reason_for(title: str, wanted_text: str, vertical: Optional[str] = None) -> 
     t = _fold(title)
     q = _fold(wanted_text or "")
     words = query_words(wanted_text)
-    return _accessory_reason(t, words) or _non_item_reason(t, q, vertical)
+    return (_accessory_reason(t, words) or _leading_accessory_reason(t, q, words)
+            or _non_item_reason(t, q, vertical))
 
 
 def split_not_the_item(

@@ -204,3 +204,24 @@ def test_api_com_resultados_irrelevantes_nao_ativa():
            for i in range(5)]
     r = probe_site("Loja", BASE, "PT", "Hardware", term="ssd 1tb", http=_http_with({"/wp-json/wc/store/v1": woo}), apis_only=True)
     assert r.state == NO_SEARCH
+
+
+VTEX_IS = {"products": [
+    {"productName": "Ténis Corrida Pro", "linkText": "tenis-corrida-pro", "productId": "11",
+     "items": [{"images": [{"imageUrl": "https://img/x.jpg"}],
+                "sellers": [{"commertialOffer": {"Price": 59.9, "AvailableQuantity": 3}}]}]},
+    {"productName": "Ténis Trail", "link": "/tenis-trail/p", "productId": "12",
+     "priceRange": {"sellingPrice": {"lowPrice": 79.0}}, "items": []},
+]}
+
+
+def test_vtex_intelligent_search():
+    items = pa.parse_vtex_is(VTEX_IS, BASE)
+    assert titles(items) == ["Ténis Corrida Pro", "Ténis Trail"]
+    assert items[0]["url"] == BASE + "/tenis-corrida-pro/p" and items[0]["price"] == 59.9
+    assert items[1]["price"] == 79.0
+
+
+def test_woocommerce_antigo_usa_o_mesmo_formato():
+    assert pa.parse_response("woocommerce_legacy", WOO, BASE) == pa.parse_woocommerce(WOO, BASE)
+    assert pa.api_url("woocommerce_legacy", BASE, "ssd").startswith(BASE + "/wp-json/wc/store/products?search=ssd")

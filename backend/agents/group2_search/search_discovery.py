@@ -52,7 +52,7 @@ def template_from_jsonld(html: str, base_url: str) -> Optional[str]:
     for script in soup.find_all("script", type=re.compile("ld\\+json", re.I)):
         try:
             data = json.loads(script.string or script.get_text() or "")
-        except ValueError:
+        except (ValueError, RecursionError):      # JSON hostil aninhado a milhares de níveis
             continue
         stack = [data]
         while stack:

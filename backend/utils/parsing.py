@@ -1,3 +1,4 @@
+import math
 import re
 from typing import Optional
 
@@ -9,7 +10,7 @@ def parse_price(text: str) -> Optional[float]:
     m = re.search(r"\d[\d\s\u00a0.,]*", text)
     if not m:
         return None
-    s = m.group(0).strip().replace("\u00a0", "").replace(" ", "")
+    s = re.sub(r"\s+", "", m.group(0))   # \s apanha espa\u00e7o, nbsp e o espa\u00e7o fino \u202f (FR/ES)
     s = s.rstrip(".,")
 
     if "," in s and "." in s:
@@ -24,6 +25,7 @@ def parse_price(text: str) -> Optional[float]:
         if len(parts) > 1 and len(parts[-1]) == 3:  # 1.299 -> milhares
             s = s.replace(".", "")
     try:
-        return float(s)
+        value = float(s)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None   # "9"*400 daria inf

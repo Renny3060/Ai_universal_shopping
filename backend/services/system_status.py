@@ -29,16 +29,20 @@ def ollama_status(base_url: Optional[str] = None, model: Optional[str] = None, f
     if not force and _cache["value"] is not None and now - _cache["at"] < OLLAMA_TTL_S:
         return _cache["value"]
     base, wanted = (base_url or settings.ollama_base_url).rstrip("/"), model or settings.ollama_model
+    own = client is None
+    c = client or httpx.Client(timeout=1.5)
     try:
-        c = client or httpx.Client(timeout=1.5)
         resp = c.get(f"{base}/api/tags")
         resp.raise_for_status()
         names = {m.get("name", "") for m in resp.json().get("models", [])}
         ready = any(n == wanted or n.split(":")[0] == wanted.split(":")[0] and ":" not in wanted for n in names)
         status = OllamaStatus(True, ready, wanted,
                               "Ligado." if ready else f"Ligado, mas o modelo {wanted} não está instalado (ollama pull {wanted}).")
-    except (httpx.HTTPError, ValueError, OSError):
+    except (httpx.HTTPError, ValueError, OSError, AttributeError, TypeError):      # resposta que não é o JSON esperado conta como desligado
         status = OllamaStatus(False, False, wanted, "Desligado: a pesquisa funciona só por regras (sem interpretação por IA).")
+    finally:
+        if own:
+            c.close()                                     # antes cada verificação (de 30 em 30 s) deixava uma ligação aberta
     _cache["at"], _cache["value"] = now, status
     return status
 

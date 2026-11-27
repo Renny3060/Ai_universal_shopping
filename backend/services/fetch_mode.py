@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from backend.config import DATA_DIR
+from backend.services.atomic_io import write_text_atomic
 
 FILE = DATA_DIR / "fetch_modes.json"
 FAILS_TO_SKIP = 3                       # falhas seguidas sem nenhum sucesso -> deixa de tentar HTTP
@@ -37,7 +38,7 @@ def _state(path: Path) -> dict:
 
 def _save(path: Path, data: dict) -> None:
     try:
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=1))
     except OSError:
         pass
 

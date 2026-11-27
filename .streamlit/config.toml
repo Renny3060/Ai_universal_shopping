@@ -1,15 +1,15 @@
 [theme.light]
-primaryColor = "#2B50FF"
-backgroundColor = "#F3F5FA"
+primaryColor = "#1E6B4F"
+backgroundColor = "#EDF0EB"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#0E1A3A"
+textColor = "#16201B"
 font = "sans serif"
 
 [theme.dark]
-primaryColor = "#6F8CFF"
-backgroundColor = "#0A1224"
-secondaryBackgroundColor = "#121D36"
-textColor = "#E8EDF9"
+primaryColor = "#5FC79A"
+backgroundColor = "#111814"
+secondaryBackgroundColor = "#19221D"
+textColor = "#E6ECE7"
 font = "sans serif"
 
 [server]

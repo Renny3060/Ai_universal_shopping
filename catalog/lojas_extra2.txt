@@ -175,7 +175,6 @@ Bowflex|bowflex.com|US|sp
 NordicTrack|nordictrack.com|US|sp
 WeightWorld|weightworld.com|US|sp
 Eagle Eye Auto|carid.com|US|au
-CARiD|carid.com|US|au
 AutoAnything|autoanything.com|US|au
 Tire Buyer|tirebuyer.com|US|au
 FCP Euro|fcpeuro.com|US|au
@@ -265,7 +264,6 @@ Campz|campz.de|DE|sp
 Bike24|bike24.com|DE|sp
 Bike-Discount|bike-discount.de|DE|sp
 Rose Bikes|rosebikes.de|DE|sp
-Canyon DE|canyon.com|DE|sp
 Fahrrad XXL|fahrrad-xxl.de|DE|sp
 Radon Bikes|radon-bikes.de|DE|sp
 Hardloop|hardloop.fr|FR|sp

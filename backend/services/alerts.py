@@ -29,7 +29,7 @@ def _history(db: Session, product_id: int) -> list[tuple[datetime, float]]:
         .where(PriceHistory.product_id == product_id)
         .order_by(PriceHistory.recorded_at)
     )
-    return [(_aware(r.recorded_at), r.price) for r in rows]
+    return [(_aware(r.recorded_at), r.price) for r in rows if r.price and r.price > 0]   # 0 = leitura falhada, não um preço
 
 
 def _suspicious_peak(
@@ -40,6 +40,8 @@ def _suspicious_peak(
     if len(window) < 3:
         return None
     last = window[-1][1]
+    if last <= 0:                               # preço 0/negativo (leitura falhada): não há referência para comparar (e dividia por 0)
+        return None
     for j in range(1, len(window) - 1):
         peak = window[j][1]
         if peak < last * (1 + rise_pct / 100):
@@ -65,7 +67,7 @@ def check_alerts(
     artigo, sem portes. Os resultados são indicativos, não prova de nada.
 
     owner: só os favoritos deste dono. None = de todos os donos (só para tarefas de fundo, nunca para um utilizador)."""
-    now = now or datetime.now(timezone.utc)
+    now = _aware(now) if now else datetime.now(timezone.utc)      # um `now` sem fuso não se pode comparar com as datas da BD
     since = now - timedelta(days=window_days)
     alerts: list[Alert] = []
 
@@ -100,7 +102,7 @@ def check_alerts(
             continue    # a descida é um efeito da subida: não a anunciar como boa notícia
 
         prev = next((p for _, p in reversed(hist) if p != last), None)
-        if prev is not None and (prev - last) / prev * 100 >= drop_pct:
+        if prev is not None and prev > 0 and (prev - last) / prev * 100 >= drop_pct:
             alerts.append(make(
                 "price_drop",
                 f"Desceu {(prev - last) / prev * 100:.0f}%: de {prev:.2f} € para {last:.2f} €.",

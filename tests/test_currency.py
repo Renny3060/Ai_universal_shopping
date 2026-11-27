@@ -96,3 +96,38 @@ def test_scraper_eur_nao_e_tocado_e_nao_usa_taxas(monkeypatch):
 def test_scraper_descarta_moeda_desconhecida():
     items = ConfigurableScraper("shop_x", {**CFG, "currency": "ZZZ"}).parse(page("10.00", "20.00"))
     assert items == []
+
+
+def test_falha_do_bce_nao_repete_o_pedido_logo(monkeypatch, tmp_path):
+    """Sem rede, cada conversão não pode bloquear 6 s a tentar o BCE outra vez: espera RETRY_AFTER_FAIL_S."""
+    monkeypatch.undo()                                       # o conftest desliga refresh; aqui queremos o real
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(1)
+        raise httpx.ConnectError("sem rede")
+
+    monkeypatch.setattr(fx.httpx, "get", boom)
+    monkeypatch.setattr(fx, "_last_fail", float("-inf"))
+    f = tmp_path / "fx.json"
+    f.write_text(json.dumps({"fetched_at": 1000, "rates": {"USD": 2.0}}))
+    for _ in range(3):
+        r = fx.get_rates(f, now=1000 + fx.MAX_AGE_S + 5)
+    assert len(calls) == 1
+    assert r["source"] == "ECB (antigas)"
+
+
+def test_refresh_escreve_o_ficheiro_por_inteiro_e_sem_temporarios(monkeypatch, tmp_path):
+    monkeypatch.undo()
+
+    class R:
+        text = ECB
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(fx.httpx, "get", lambda *a, **k: R())
+    f = tmp_path / "fx.json"
+    assert fx.refresh(f, now=5.0) is True
+    assert json.loads(f.read_text())["rates"]["USD"] == 1.1
+    assert [p.name for p in tmp_path.iterdir()] == ["fx.json"]

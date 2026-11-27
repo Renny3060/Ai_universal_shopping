@@ -1,7 +1,9 @@
+import math
 from typing import Optional
 
 from pydantic import BaseModel
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.db.models import LOCAL_OWNER, Favorite, FavoriteFolder, PriceHistory, Product
@@ -30,6 +32,12 @@ MAX_FAVORITES_PER_OWNER = 500
 MAX_FOLDER_NAME = 100
 
 
+def _check_target(target_price: Optional[float]) -> None:
+    """None limpa/ignora o alvo; senão tem de ser um número finito maior que zero (NaN passava `<= 0`)."""
+    if target_price is not None and (not math.isfinite(target_price) or target_price <= 0):
+        raise FavoriteError("O preço-alvo tem de ser maior que zero.")
+
+
 def list_folders(db: Session, owner: str = LOCAL_OWNER) -> list[FavoriteFolder]:
     return list(db.scalars(select(FavoriteFolder).where(FavoriteFolder.owner == owner).order_by(FavoriteFolder.name)))
 
@@ -48,7 +56,13 @@ def create_folder(db: Session, name: str, owner: str = LOCAL_OWNER) -> FavoriteF
             raise FavoriteError(f"Limite de {MAX_FOLDERS_PER_OWNER} pastas atingido.")
         folder = FavoriteFolder(owner=owner, name=name)
         db.add(folder)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:                    # outro pedido criou a mesma pasta ao mesmo tempo (UNIQUE owner+name)
+            db.rollback()
+            folder = db.scalars(select(FavoriteFolder).where(FavoriteFolder.owner == owner, FavoriteFolder.name == name)).first()
+            if folder is None:
+                raise
     return folder
 
 
@@ -69,8 +83,7 @@ def add_favorite(
 ) -> Favorite:
     """Guarda um produto numa pasta deste dono. Se já lá estiver, só atualiza a nota e o preço-alvo
     que forem indicados. O produto tem de existir na BD (é guardado ao pesquisar)."""
-    if target_price is not None and target_price <= 0:
-        raise FavoriteError("O preço-alvo tem de ser maior que zero.")
+    _check_target(target_price)
     if note is not None and len(note) > 1000:
         raise FavoriteError("A nota pode ter no máximo 1000 caracteres.")
 
@@ -98,14 +111,24 @@ def add_favorite(
             fav.note = note
         if target_price is not None:
             fav.target_price = target_price
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:                        # o mesmo produto foi guardado em paralelo (UNIQUE pasta+produto): atualiza o existente
+        db.rollback()
+        fav = db.scalars(select(Favorite).where(Favorite.folder_id == folder.id, Favorite.product_id == product.id)).first()
+        if fav is None:
+            raise
+        if note is not None:
+            fav.note = note
+        if target_price is not None:
+            fav.target_price = target_price
+        db.commit()
     return fav
 
 
 def set_target_price(db: Session, favorite_id: int, target_price: Optional[float], owner: str = LOCAL_OWNER) -> Favorite:
     """Define o preço-alvo de um favorito deste dono. None limpa o alvo."""
-    if target_price is not None and target_price <= 0:
-        raise FavoriteError("O preço-alvo tem de ser maior que zero.")
+    _check_target(target_price)
     fav = _own_favorite(db, favorite_id, owner)
     if fav is None:
         raise FavoriteError("Favorito não encontrado.")

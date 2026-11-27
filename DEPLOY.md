@@ -133,6 +133,10 @@ sudo iptables -I DOCKER-USER -i br-xxxx -d 172.18.0.0/16 -j ACCEPT   # volta a p
 
 Em fornecedores com firewall próprio (Hetzner, DigitalOcean...) faz o mesmo na consola, em «regras de saída».
 
+**Porque é obrigatório e não só recomendado:** o Chromium valida o nome do host de cada pedido, mas não o IP a que o nome resolve
+no momento da ligação. Um atacante com um domínio seu pode responder com um IP público na validação e com um privado na ligação
+(DNS rebinding). Isto não se corrige só no código da app; esta regra de saída é o que o impede.
+
 ### Conta ligada ao fornecedor de login
 
 Na 1.ª entrada a conta guarda o `iss|sub` do fornecedor; um email que passe a ser de outra pessoa (domínio expirado, conta recriada)

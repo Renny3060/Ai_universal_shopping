@@ -202,7 +202,7 @@ universal_ai_shopping/
 
 ## 8. Lojas suportadas
 
-18 lojas em `STORES` (12 configuradas à mão e 6 de deteção automática), repartidas por verticais (`tech`, `general`, `cars`, `moto`):
+`STORES` junta as lojas configuradas à mão, as de deteção automática (`data/stores_auto.json`) e as ativadas em massa por `scripts.activate_catalog` (`data/stores_probed.json`); o total varia com esses ficheiros (84 na última contagem). As principais, por verticais (`tech`, `general`, `cars`, `moto`):
 
 | Loja | Leitura | Verticais | Notas |
 |---|---|---|---|
@@ -309,7 +309,7 @@ Inicializar: `python -m backend.db.init_db`. Migração do campo de portes: `pyt
 python -m pytest tests -q
 ```
 
-A suite tem **508 testes em 72 ficheiros** (`tests/test_*.py`). Não precisam de Ollama nem de rede (só `test_browser_pool.py` usa o Chromium local, contra um servidor local, e salta se não existir). O `conftest.py` desliga o LLM nas categorias para os testes serem determinísticos.
+A suite tem **cerca de 1000 testes em 99 ficheiros** (`tests/test_*.py`). Não precisam de Ollama nem de rede (só `test_browser_pool.py` usa o Chromium local, contra um servidor local, e salta se não existir). O `conftest.py` desliga o LLM nas categorias para os testes serem determinísticos.
 
 Estado geral do ambiente: `python -m scripts.diagnostico`.
 
@@ -331,7 +331,10 @@ Estado geral do ambiente: `python -m scripts.diagnostico`.
 | `auto_selectors`, `test_generated`, `promote_generated` | Geração e promoção de lojas automáticas |
 | `compare_categories`, `test_category_llm`, `bench_fast_category`, `bench_compact` | Medição de categorias |
 | `diagnostico` | Estado geral (venv, init, Ollama, git, testes) |
-| `migrate_shipping_known`, `aplicar_correcoes` | Migrações/correções pontuais |
+| `migrate_shipping_known`, `aplicar_correcoes` | Migrações/correções pontuais (já aplicadas; só para referência) |
+| `activate_catalog`, `build_candidates` | Ativação em massa do catálogo (`catalog/*.txt`) e geração das candidatas |
+| `backup`, `run_alerts` | Cópia de segurança da base de dados; verificação periódica dos alertas de preço |
+| `build_site`, `make_logo`, `extract_msgids`, `mock_oidc` | Site público, logótipo, extração de textos i18n, servidor OIDC de teste |
 
 Para medir tempos reais, usar sempre termos novos (a cache de categorias esconde o tempo do LLM).
 
@@ -466,7 +469,7 @@ Sem chave estas lojas não aparecem. Com chave, trazem portes, estado do artigo 
 
 ## Guia de uso local
 
-**Arrancar:** duplo clique em `iniciar.bat` (abre `http://localhost:8502`; a API fica em `http://localhost:8000/docs`). **Parar:** `parar.bat` (só fecha as portas 8502 e 8000 deste projeto). Requisitos uma vez: `python -m venv venv`, `venv\Scripts\pip install -r requirements.txt`, `venv\Scripts\python -m playwright install chromium`. O Ollama é opcional (sem ele a pesquisa funciona só por regras; o painel "Estado do sistema" na barra lateral diz se está ligado).
+**Arrancar:** duplo clique em `iniciar.bat` (abre `http://universalshopping.localhost`, ou `...:8502` se a porta 80 estiver ocupada; a API fica em `http://localhost:8000/docs`). **Parar:** `parar.bat` (só fecha as portas 8502 e 8000 deste projeto). Requisitos uma vez: `python -m venv venv`, `venv\Scripts\pip install -r requirements.txt`, `venv\Scripts\python -m playwright install chromium`. O Ollama é opcional (sem ele a pesquisa funciona só por regras; o painel "Estado do sistema" na barra lateral diz se está ligado).
 
 **O que a interface faz**
 - **Pesquisar:** descreve o artigo (sem limite de texto) ou usa um exemplo/pesquisa recente. Resultados em cartões (ou tabela) com total real, portes, prazo, garantia, risco do vendedor e verificação do link; selos "Mais barato", "Melhor valor", "Mais baixo que registámos" e "X% abaixo da média" (face ao histórico local).

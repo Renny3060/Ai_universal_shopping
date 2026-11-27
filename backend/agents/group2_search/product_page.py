@@ -4,6 +4,7 @@ Alimenta os agentes 10 (portes/prazos), 12 (stock em tempo real) e 17 (atualiza�
 Só usa dados estruturados (schema.org/meta) e frases explícitas de portes. Quando a página não diz,
 o campo fica None: nunca se assume "em stock" nem "portes grátis" por falta de informação."""
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Optional
@@ -53,8 +54,9 @@ def _number(v: Any) -> Optional[float]:
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
-    return parse_price(str(v)) if v is not None else None
+        return float(v) if math.isfinite(v) else None          # json.loads aceita NaN/Infinity
+    n = parse_price(str(v)) if v is not None else None
+    return n if n is not None and math.isfinite(n) else None
 
 
 def _offer_facts(offers: Any, facts: PageFacts) -> None:
@@ -97,10 +99,13 @@ def read_product_page(html: str) -> PageFacts:
     for block in soup.select('script[type="application/ld+json"]'):
         try:
             data = json.loads(block.string or block.get_text() or "")
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             continue
-        for prod in _product_nodes(data):
-            _offer_facts(prod.get("offers"), facts)
+        try:
+            for prod in _product_nodes(data):
+                _offer_facts(prod.get("offers"), facts)
+        except RecursionError:                                  # JSON-LD hostil aninhado a milhares de níveis
+            continue
 
     def meta(*names: str) -> Optional[str]:
         for n in names:

@@ -199,3 +199,12 @@ def test_a_query_conta_para_a_regra():
 def test_caracteres_especiais_do_regex_no_padrao_sao_literais():
     t = "User-agent: *\nDisallow: /a+b(c)[d].html\n"
     assert not can(t, f"{SHOP}/a+b(c)[d].html") and can(t, f"{SHOP}/aab(c)[d]xhtml")
+
+
+def test_cache_de_origens_tem_tecto(monkeypatch):
+    from backend.services import robots as rb
+    monkeypatch.setattr(rb, "MAX_ORIGINS", 5)
+    pol = rb.RobotsPolicy(fetcher=lambda url: (404, ""))
+    for i in range(20):
+        assert pol.allowed(f"https://loja{i}.example/x")
+    assert len(pol._cache) <= 5

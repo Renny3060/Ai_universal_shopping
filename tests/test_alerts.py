@@ -75,3 +75,21 @@ def test_variacao_pequena_nao_e_promocao_falsa(db):
 def test_sem_historico_sem_alertas(db):
     add_favorite(db, "pcdiga", "p1", target_price=400)
     assert kinds(db) == []
+
+def test_preco_zero_nao_rebenta_com_divisao_por_zero(db):
+    add_favorite(db, "pcdiga", "p1")
+    history(db, [(20, 100), (10, 150), (1, 0)])               # leitura falhada: último preço 0
+    assert kinds(db) == []
+
+
+def test_preco_anterior_zero_nao_rebenta(db):
+    add_favorite(db, "pcdiga", "p1")
+    history(db, [(2, 0), (1, 80)])                            # o anterior (0) não serve de base a uma percentagem
+    assert kinds(db) == []
+
+
+def test_now_sem_fuso_horario_nao_levanta_typeerror(db):
+    add_favorite(db, "pcdiga", "p1", target_price=460)
+    history(db, [(3, 500), (1, 450)])
+    out = check_alerts(db, now=NOW.replace(tzinfo=None))
+    assert "target_reached" in [a.kind for a in out]

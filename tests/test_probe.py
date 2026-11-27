@@ -66,12 +66,25 @@ def test_resultados_que_ignoram_a_pesquisa_nao_contam():
     assert r.state == NO_SEARCH
 
 
-def test_loja_que_so_funciona_com_browser():
-    def http(url, country="PT", timeout=None):
-        raise HttpFetchError("HTTP 403", 403)
+def test_loja_com_pesquisa_em_javascript_ativa_com_browser():
+    # a página inicial abre por HTTP, mas a listagem da pesquisa só aparece depois do JavaScript correr
+    http = site({BASE + "/q?x=": "<html>a carregar...</html>", BASE: HOME_SA})
     pages = {BASE + "/q?x=ssd": results_page(), BASE: HOME_SA}
     r = probe_site("Loja", BASE, "PT", "Hardware e Informática", http=http, browser_fetch=lambda u: site(pages)(u))
     assert r.state == ACTIVE and r.mode == "browser" and r.cfg["fetch"] == "browser"
+
+
+def test_loja_que_recusa_http_nao_e_contornada_com_browser():
+    def http(url, country="PT", timeout=None):
+        raise HttpFetchError("HTTP 403", 403)
+    asked = []
+    pages = {BASE + "/q?x=ssd": results_page(), BASE: HOME_SA}
+
+    def browser(u):
+        asked.append(u)
+        return site(pages)(u)
+    r = probe_site("Loja", BASE, "PT", "Hardware e Informática", http=http, browser_fetch=browser)
+    assert r.state == BLOCKED and asked == []
 
 
 def test_bloqueada_quando_nem_o_browser_ajuda():

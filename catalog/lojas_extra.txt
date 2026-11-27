@@ -231,7 +231,6 @@ PcBox|pcbox.com|ES|hw
 Xtremmedia|xtremmedia.com|ES|hw
 Amazon ES|amazon.es|ES|el
 Leroy Merlin ES|leroymerlin.es|ES|ca
-IKEA ES|ikea.com|ES|ca
 Decathlon ES|decathlon.es|ES|sp
 Zalando ES|zalando.es|ES|mo
 Wallapop|wallapop.com|ES|el
