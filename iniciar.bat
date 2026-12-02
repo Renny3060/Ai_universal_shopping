@@ -36,6 +36,13 @@ if "%ESTADO%"=="ATIVO" (
   exit /b 0
 )
 
+rem Ollama (LLM local): arranca-o se estiver instalado e ainda nao estiver a responder. Sem ele a pesquisa continua, so sem o LLM.
+where ollama >nul 2>nul
+if not errorlevel 1 (
+  powershell -NoProfile -Command "try { Invoke-WebRequest 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
+  if errorlevel 1 start "Universal Shopping - Ollama" /min ollama serve
+)
+
 if not "%API%"=="1" start "Universal Shopping - API" /min "venv\Scripts\python.exe" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 start "Universal Shopping - Interface" /min "venv\Scripts\python.exe" -m streamlit run frontend\app.py --server.port %PORTA% --server.address 127.0.0.1 --server.headless true
 

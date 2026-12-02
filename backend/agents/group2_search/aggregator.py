@@ -5,6 +5,8 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Callable, Optional
 
+from loguru import logger
+
 from backend.agents.group2_search.configurable_scraper import ConfigurableScraper
 from backend.agents.group2_search.stores import STORES
 from backend.config import settings
@@ -127,6 +129,28 @@ def relevant(title: str, keywords: str, trust_words: bool = False) -> bool:
     return True if has_model else _short_ok(title, keywords)
 
 
+_SOFT_TOKEN = re.compile(
+    r"^(\d+[.,]?\d*(gb|tb|mb|hz|w|mah|pol|polegadas?|k)|\"|gaming|gamer|novo|nova|usado|recondicionado|"
+    r"preto|branco|cinza|cinzento|azul|vermelho)$")
+_MODEL_TOKEN = re.compile(r"^(rtx|gtx|rx|gt|arc|\d{3,5}[a-z]{0,2})$")
+
+
+def relax_terms(keywords: str) -> list[str]:
+    """Termos mais curtos, do menos para o mais agressivo, para recuar quando a pesquisa interna de uma loja
+    não acha nada com o termo completo. 1.º: tira RAM/SSD/Hz, cores, estado e 'gaming' (máx. 4 palavras);
+    2.º: tira também GPU e números de modelo (máx. 3). Os requisitos continuam a ser aplicados depois, nos
+    filtros. Lista vazia se não houver nada a simplificar."""
+    tokens = keywords.split()
+    soft = [t for t in tokens if not _SOFT_TOKEN.match(_fold(t))]
+    hard = [t for t in soft if not _MODEL_TOKEN.match(_fold(t))]
+    out: list[str] = []
+    for cand in (soft[:4], hard[:3]):
+        term = " ".join(cand)
+        if cand and term != keywords and term not in out and len(hard) >= 2:
+            out.append(term)
+    return out
+
+
 def search_all(
     keywords: str,
     stores: Optional[list[str]] = None,
@@ -192,7 +216,13 @@ def search_all(
         if cfg.get("official_api"):                # API oficial (eBay, Best Buy): sem HTML nem browser
             from backend.agents.group2_search.official_apis import OfficialApiScraper
             return OfficialApiScraper(name, cfg).search(term, use_cache=use_cache, max_pages=pages)
-        return ConfigurableScraper(name, cfg).search(term, use_cache=use_cache, max_pages=pages)
+        items = ConfigurableScraper(name, cfg).search(term, use_cache=use_cache, max_pages=pages)
+        for short in relax_terms(term):            # termo demasiado específico para a pesquisa interna da loja
+            if items:
+                break
+            logger.info("{} sem resultados com {!r}; a recuar para {!r}", name, term, short)
+            items = ConfigurableScraper(name, cfg).search(short, use_cache=use_cache, max_pages=pages)
+        return items
 
     deadline = None if time_budget is None else time.monotonic() + time_budget
 
