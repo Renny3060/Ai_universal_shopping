@@ -240,7 +240,36 @@ def summary_html(n_items: int, n_stores: int, cheapest: Optional[float]) -> str:
             f'<span>{esc(t("em"))} <b>{int(n_stores)}</b> {esc(t("lojas"))}</span>{from_price}</div>')
 
 
+def live_preview_html(items: list, limit: int = 8) -> str:
+    """Resultados provisórios enquanto as lojas ainda respondem: os `limit` mais baratos, sem LLM nem ordenação final.
+    `items` são ProductResult (store, title, price, url)."""
+    if not items:
+        return ""
+    cheapest = sorted(items, key=lambda r: r.price)[:limit]
+    rows = []
+    for r in cheapest:
+        title = esc(r.title if len(r.title) <= 90 else r.title[:87] + "...")
+        href = safe_href(r.url)
+        name = f'<a href="{esc(href)}" target="_blank" rel="noopener noreferrer">{title}</a>' if href else title
+        rows.append(f'<li><span class="uas-live-price">{esc(fmt_eur(r.price))}</span>'
+                    f'<span class="uas-live-title">{name}</span><span class="uas-live-store">{esc(store_label(r.store))}</span></li>')
+    more = len(items) - len(cheapest)
+    tail = f'<div class="uas-live-more">{esc(t("e mais {n} artigos a chegar", n=more))}</div>' if more > 0 else ""
+    return (f'<div class="uas-live"><div class="uas-live-head">{esc(t("Primeiros resultados (ainda por validar)"))}</div>'
+            f'<ul>{"".join(rows)}</ul>{tail}</div>')
+
+
 _CSS_BODY = """
+
+.uas-live { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 10px 14px; margin: 8px 0; }
+.uas-live-head { color: var(--ink-2); font-size: 0.82rem; margin-bottom: 6px; }
+.uas-live ul { list-style: none; margin: 0; padding: 0; }
+.uas-live li { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); }
+.uas-live li:first-child { border-top: 0; }
+.uas-live-price { background: var(--tag); color: var(--tag-ink); font-family: var(--display); font-weight: 700; padding: 1px 8px; border-radius: 4px; text-align: right; }
+.uas-live-title a { color: var(--ink); text-decoration: none; }
+.uas-live-store, .uas-live-more { color: var(--ink-2); font-size: 0.8rem; }
+@media (max-width: 640px) { .uas-live li { grid-template-columns: 5.5rem 1fr; } .uas-live-store { display: none; } }
 
 /* Identidade: etiqueta de preço de prateleira. O preço é a única peça amarela da página; o resto é tinta
    verde-escura sobre papel claro, sem sombras nem gradientes. Verde-garrafa para as ações. */

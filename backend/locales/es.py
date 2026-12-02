@@ -108,6 +108,8 @@ CATALOG = {
         "Describe lo que quieres: nombre, especificaciones, presupuesto, estado... sin límite de texto",
     "{done}/{total} lojas": "{done}/{total} tiendas",
     "sem resultados": "sin resultados",
+    "Primeiros resultados (ainda por validar)": "Primeros resultados (aún sin validar)",
+    "e mais {n} artigos a chegar": "y {n} artículos más en camino",
     "falhou": "falló",
     "Lojas concluídas; a validar os resultados...": "Tiendas terminadas; validando los resultados...",
     "Custo total ({moeda})": "Coste total ({moeda})",

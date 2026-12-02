@@ -165,6 +165,7 @@ def search_all(
     max_stores: Optional[int] = MAX_STORES,
     home_country: Optional[str] = None,
     on_progress: Optional[Callable[[str, int, Optional[str], int, int], None]] = None,
+    on_items: Optional[Callable[[str, list[ProductResult]], None]] = None,
 ) -> tuple[list[ProductResult], dict[str, str]]:
     """Pesquisa em todas as lojas em paralelo. Devolve (resultados por preço, erros por loja).
 
@@ -180,7 +181,9 @@ def search_all(
     recentes) dentro da região/vertical pedidas, repartidas por região (select_diverse; home_country = país do
     utilizador, que fica com a maior fatia); None = sem limite. Ignorado com `stores` explícito.
     on_progress(loja, nº de produtos, erro ou None, lojas concluídas, total): chamada a cada loja que termina,
-    para a interface mostrar o avanço (exceções da chamada são ignoradas)."""
+    para a interface mostrar o avanço (exceções da chamada são ignoradas).
+    on_items(loja, artigos): chamada a cada loja que termina com os artigos dela que passam no filtro de relevância
+    (sem LLM), para a interface mostrar resultados provisórios enquanto as outras lojas ainda correm (streaming)."""
     names = [s for s in (stores or list(STORES)) if s not in (excluded or [])]
     if regions:
         in_region = set(stores_in_regions(STORES, regions))
@@ -259,6 +262,12 @@ def search_all(
                         # é suspeito, não é "sem resultados".
                         errors[name] = EMPTY_SUSPECT if STORES[name].get("solo") else NO_RESULTS
                     results.extend(items)
+                    if on_items and items:
+                        trust = STORES.get(name, {}).get("trust_search", False)
+                        try:
+                            on_items(name, [r for r in items if relevant(r.title, keywords, trust)])
+                        except Exception:                         # noqa: BLE001 - a interface nunca pára a pesquisa
+                            pass
                     notify(name, len(items), errors.get(name))
             return False
         except FuturesTimeout:

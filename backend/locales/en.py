@@ -108,6 +108,8 @@ CATALOG = {
         "Describe what you want: name, specifications, budget, condition... no text limit",
     "{done}/{total} lojas": "{done}/{total} stores",
     "sem resultados": "no results",
+    "Primeiros resultados (ainda por validar)": "First results (not validated yet)",
+    "e mais {n} artigos a chegar": "and {n} more items on the way",
     "falhou": "failed",
     "Lojas concluídas; a validar os resultados...": "Stores done; validating the results...",
     "Custo total ({moeda})": "Total cost ({moeda})",

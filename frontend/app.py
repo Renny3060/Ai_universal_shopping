@@ -399,15 +399,21 @@ with tab_search:
         st.session_state["facts_errors"] = {}
         status = st.status(t("A pesquisar nas lojas..."), expanded=True)
         bar = status.progress(0.0, text=t("A preparar o pedido..."))
+        live = status.empty()                  # streaming: artigos das lojas que já responderam (sem esperar pelo LLM)
+        live_items: list = []
         feed = status.empty()
         seen_lines: list[str] = []
+
+        def on_items(store: str, items: list) -> None:
+            live_items.extend(items)
+            live.markdown(ui.live_preview_html(live_items), unsafe_allow_html=True)
 
         def on_progress(store: str, n_items: int, error: str | None, done: int, total: int) -> None:
             """Chamada a cada loja que termina (na thread do script, por isso pode atualizar a interface)."""
             bar.progress(done / max(total, 1), text=t("{done}/{total} lojas", done=done, total=total))
             mark = t("{n} artigos", n=n_items) if n_items else (t("sem resultados") if error == NO_RESULTS else t("falhou"))
             seen_lines.append(f"**{store}**: {mark}" if n_items else f"{store}: {mark}")
-            feed.markdown("\n\n".join(seen_lines[-8:]))
+            feed.caption(" · ".join(seen_lines[-3:]))
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             g1_future = pool.submit(run_group1, text)     # LLM em paralelo com o scraping
@@ -425,7 +431,8 @@ with tab_search:
             else:
                 vertical = vertical_choice
             results, errors = search_all(term, excluded=excluded, use_cache=use_cache, hint=hint, vertical=vertical,
-                                         regions=user.regions or None, home_country=user.country, on_progress=on_progress)
+                                         regions=user.regions or None, home_country=user.country, on_progress=on_progress,
+                                         on_items=on_items)
             bar.progress(1.0, text=t("Lojas concluídas; a validar os resultados..."))
             eq = eq or g1_future.result()
             req, specs = finalize_request(req, eq)
@@ -433,6 +440,7 @@ with tab_search:
             budget_max = req.max_budget
             titles = [r.title for r in sorted(results, key=lambda r: r.price) if not (budget_max and r.price > budget_max)]
             classify_titles(titles)
+        live.empty()                           # a lista final (filtrada e ordenada) aparece logo abaixo
         status.update(label=t("Pesquisa concluída: {n} artigos encontrados", n=len(results)), state="complete", expanded=False)
         with SessionLocal() as _db:
             log_search(_db, text, len(results), owner=OWNER)
