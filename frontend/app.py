@@ -53,7 +53,9 @@ from backend.services.favorites import (
     FavoriteError, add_favorite, favorite_histories, list_favorites, list_folders, remove_favorite, set_target_price,
 )
 from backend.services.price_context import contexts_for
+from backend.services.pc_build import OPTIONAL_SLOTS, SLOT_EXAMPLES, SLOT_LABELS, SLOTS, best_build, explain_missing, search_parts
 from backend.services.price_refresh import refresh_favorites
+from backend.services.search_service import run_search
 from backend.services.limits import check_action, check_search, search_slot
 from backend.services.privacy import delete_user_data, export_user_data
 from backend.services.profile import ProfileError, check_subject, get_profile, update_profile
@@ -372,7 +374,7 @@ if "deleted_msg" in st.session_state:
 _n_stores = len(STORES)
 _n_countries = len({(c.get("country") or "").upper() for c in STORES.values() if c.get("country")})
 st.markdown(ui.top_html(_n_stores), unsafe_allow_html=True)
-tab_search, tab_top, tab_fav = st.tabs([t("Pesquisar"), t("Maiores lojas"), t("Favoritos")])
+tab_search, tab_top, tab_fav, tab_build = st.tabs([t("Pesquisar"), t("Maiores lojas"), t("Favoritos"), t("Montar PC")])
 
 # =====================================================================
 # Pesquisa numa thread própria: o Streamlit interrompe o script quando se mexe em qualquer widget (outro separador,
@@ -445,6 +447,59 @@ def _run_search_job(job: SearchJob, text: str, *, excluded: list, use_cache: boo
         job.error = "failed"
     finally:
         job.finished = True
+
+
+class BuildJob:
+    """Montagem de PC em curso (thread própria, como a pesquisa)."""
+
+    def __init__(self, wanted: dict, budget: float | None) -> None:
+        self.wanted = wanted
+        self.budget = budget
+        self.slots_done: dict[str, int] = {}                    # peça -> nº de opções encontradas
+        self.result: dict | None = None
+        self.error: str | None = None
+        self.finished = False
+
+
+def _run_build_job(job: BuildJob, *, excluded: list, use_cache: bool, regions: list | None, country: str) -> None:
+    try:
+        with search_slot() as got:
+            if not got:
+                job.error = "busy"
+                return
+
+            def search(term: str) -> list:
+                return run_search(term, user_country=country, excluded=excluded, regions=regions, vertical="tech",
+                                  use_cache=use_cache, sort="cheapest").ranked
+
+            options = search_parts(job.wanted, search, workers=2, on_slot=lambda slot, n: job.slots_done.__setitem__(slot, n))
+            job.result = {"wanted": job.wanted, "options": options, "build": best_build(options, job.budget),
+                          "missing": explain_missing(job.wanted, options), "budget": job.budget}
+    except Exception:                    # noqa: BLE001
+        logging.getLogger("uas.build").exception("montagem de PC falhou")
+        job.error = "failed"
+    finally:
+        job.finished = True
+
+
+@st.fragment(run_every=1)
+def _build_view() -> None:
+    job = st.session_state.get("build_job")
+    if job is None:
+        return
+    if job.finished:
+        st.session_state.pop("build_job", None)
+        if job.error:
+            st.session_state["build_error"] = job.error
+        else:
+            st.session_state["build_result"] = job.result
+        st.rerun()
+        return
+    wanted = [s for s in SLOTS if (job.wanted.get(s) or "").strip()]
+    with st.status(t("A pesquisar as peças..."), expanded=True):
+        st.progress(len(job.slots_done) / max(len(wanted), 1), text=t("{done}/{total} peças", done=len(job.slots_done), total=len(wanted)))
+        st.caption(" · ".join(f"{t(SLOT_LABELS[s])}: {t('{n} opções', n=job.slots_done[s]) if job.slots_done[s] else t('sem opções')}"
+                              for s in wanted if s in job.slots_done))
 
 
 def _start_search_job(text: str) -> None:
@@ -786,6 +841,80 @@ with tab_fav:
                         st.button(t("Remover dos favoritos"), key=f"rm-{f.id}", on_click=_remove_fav, args=(f.id,), width="stretch")
         st.caption(t("O preço atualiza-se quando voltas a pesquisar o artigo ou ao carregar em «Atualizar preços agora». "
                      "É o preço do artigo, sem portes."))
+
+# =====================================================================
+# Separador: Montar PC (pesquisa cada peça, confirma a compatibilidade e escolhe a combinação mais barata)
+# =====================================================================
+with tab_build:
+    st.markdown("### " + t("Montar um PC completo"))
+    st.write(t("Escreve as peças que queres (podes deixar campos vazios). Pesquisamos cada uma, confirmamos que encaixam "
+               "umas nas outras e escolhemos a combinação compatível mais barata."))
+    with st.form("build_form", border=False):
+        _bcols = st.columns(2)
+        _wanted = {slot: _bcols[n % 2].text_input(t(SLOT_LABELS[slot]) + (" " + t("(opcional)") if slot in OPTIONAL_SLOTS else ""),
+                                                  key=f"build-{slot}", placeholder=t("Ex.: {x}", x=SLOT_EXAMPLES[slot]))
+                   for n, slot in enumerate(SLOTS)}
+        _budget = st.number_input(t("Orçamento total ({moeda}, 0 = sem limite)", moeda=_CUR_SYM), min_value=0.0, value=0.0, step=50.0)
+        _go_build = st.form_submit_button(t("Montar PC"), type="primary", width="stretch")
+
+    _berr = st.session_state.pop("build_error", None)
+    if _berr == "busy":
+        st.warning(t("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes."))
+    elif _berr:
+        st.error(t("A montagem falhou por um erro inesperado. Tenta de novo daqui a instantes."))
+
+    if _go_build:
+        if not any(v.strip() for v in _wanted.values()):
+            st.warning(t("Escreve pelo menos uma peça."))
+        elif any(len(v) > 120 for v in _wanted.values()):
+            st.error(t("O pedido é demasiado longo (máximo {n} caracteres).", n=120))
+        elif "build_job" in st.session_state:
+            st.info(t("Já há uma montagem em curso. Espera que termine."))
+        elif not (_bd := check_search(OWNER)).ok:
+            st.warning(t_dyn(_bd.reason) + " " + t("Tenta de novo daqui a {s} segundos.", s=_bd.retry_after_s))
+        elif _allowed("build"):
+            _job = BuildJob({k: v.strip() for k, v in _wanted.items()}, (_budget / _RATE) if _budget > 0 else None)
+            st.session_state["build_job"] = _job
+            threading.Thread(
+                target=contextvars.copy_context().run, args=(_run_build_job, _job),
+                kwargs=dict(excluded=list(excluded), use_cache=use_cache, regions=user.regions or None, country=user.country),
+                daemon=True, name="montar-pc").start()
+    if "build_job" in st.session_state:
+        _build_view()
+
+    _res = st.session_state.get("build_result") if "build_job" not in st.session_state else None
+    if _res:
+        _build = _res["build"]
+        if _res["missing"]:
+            st.warning(t("Não encontrei opções para: {pecas}.", pecas=", ".join(t(SLOT_LABELS[s]) for s in _res["missing"])))
+        if not _build:
+            st.info(t("Não há peças suficientes para montar. Tenta termos mais simples."))
+        else:
+            if _build.compatible:
+                st.success(t("Combinação compatível, a mais barata entre as opções encontradas."))
+            else:
+                st.error(t("Não encontrei uma combinação totalmente compatível. Problemas:") + "\n\n" + "\n".join(f"- {ui.md_escape(i)}" for i in _build.issues))
+            for _w in _build.warnings:
+                st.caption("⚠ " + ui.md_escape(_w))
+            _over = _build.within_budget is False
+            st.markdown(ui.summary_html(len(_build.selection), len({c.store for c in _build.selection.values()}), None)
+                        + f'<div class="uas-summary"><span>{ui.esc(t("Total"))} <b>{ui.esc(ui.fmt_eur(_build.total))}</b></span>'
+                        + (f'<span>{ui.esc(t("acima do orçamento de {v}", v=ui.fmt_eur(_res["budget"])))}</span>' if _over else "") + "</div>",
+                        unsafe_allow_html=True)
+            _rows = [{t("Peça"): t(SLOT_LABELS[s]), t("Loja"): ui.store_label(c.store),
+                      t("Artigo"): c.title + (" " + t("(esgotado)") if not c.in_stock else "") + (" " + t("(usado)") if c.condition == "used" else ""),
+                      t("Total"): ui.fmt_eur(c.total), t("Link"): ui.safe_href(c.url)}
+                     for s, c in _build.selection.items()]
+            st.dataframe(pd.DataFrame(_rows), hide_index=True,
+                         column_config={t("Link"): st.column_config.LinkColumn(t("Ver"), display_text=t("Abrir"))})
+            with st.expander(t("Alternativas por peça")):
+                for s in SLOTS:
+                    _opts = _res["options"].get(s)
+                    if _opts:
+                        st.markdown(f"**{ui.md_escape(t(SLOT_LABELS[s]))}**")
+                        for c in _opts[:4]:
+                            st.caption(f"{ui.fmt_eur(c.total)} · {ui.store_label(c.store)} · {ui.md_escape(c.title)}"
+                                       + (" · " + t("esgotado") if not c.in_stock else ""))
 
 # ---------- Estado das lojas (barra lateral), com o resultado da última pesquisa ----------
 _last = st.session_state.get("search") or {}
