@@ -30,7 +30,7 @@ def run_group3(
     request: Optional[ParsedRequest] = None,
     user_country: str = "PT",
 ) -> tuple[list[RankedProduct], list[RejectedProduct], Optional[str]]:
-    items = apply_costs(results, STORES)                    # Agente 13
+    items = apply_costs(results, STORES, user_country)                    # Agente 13
     items = enrich(items, STORES, user_country)             # garantia, prazo, vendedor (Pilares 3 e 4)
 
     safe: list[RankedProduct] = []                          # Agente 14

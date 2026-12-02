@@ -1,3 +1,4 @@
+from datetime import date
 from backend.agents.group3_logic.categories import classify_title, infer_wanted_category
 from backend.agents.group3_logic.financial_agent import apply_costs
 from backend.agents.group3_logic.scoring_agent import rank
@@ -13,7 +14,7 @@ def prod(title, price, store="pcdiga", condition="new"):
 
 def test_taxes():
     assert calc_taxes(100, 0, "PT")[0] == 0.0
-    assert calc_taxes(100, 0, "NON_EU")[0] == 23.0
+    assert calc_taxes(100, 0, "NON_EU", today=date(2026, 6, 30))[0] == 23.0   # antes do direito fixo da UE
     assert calc_taxes(200, 0, "NON_EU")[0] == 46.0
 
 

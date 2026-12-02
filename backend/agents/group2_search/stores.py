@@ -72,6 +72,11 @@ STORES = {
         "url_strip_query": True,
         "rank_penalty": 25.0,   # hardware: marca/garantia UE incertas; retira pontos em best_value
         "use_hint": False,
+        # Decisão (2026-12-02): loja fora da UE (a maioria dos artigos sai da China). O preço da listagem já traz IVA (IOSS)
+        # até 150 €; soma-se só o direito fixo de 3 € por artigo da UE. Artigos expedidos de armazéns na UE ficam 3 € acima do real.
+        "country": "CN",
+        "region": "NON_EU",
+        "vat_included": True,
         "verticals": ["tech", "general"],
     },
     "amazon_es": {

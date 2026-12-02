@@ -15,7 +15,7 @@ from backend.services.tax_calculator import calc_taxes
 PRICE_TOLERANCE = 0.02            # diferença de preço (2%) a partir da qual se avisa
 
 
-def apply_facts(item: RankedProduct, facts: PageFacts, store_cfg: dict) -> RankedProduct:
+def apply_facts(item: RankedProduct, facts: PageFacts, store_cfg: dict, dest_country: str = "PT") -> RankedProduct:
     """Aplica os factos da página ao item (devolve o mesmo objeto alterado)."""
     p = item.product
     changed_cost = False
@@ -49,7 +49,8 @@ def apply_facts(item: RankedProduct, facts: PageFacts, store_cfg: dict) -> Ranke
 
     if changed_cost:
         taxes, _ = calc_taxes(p.price, item.shipping or 0.0, store_cfg.get("region", "PT"),
-                              store_cfg.get("duty_rate", 0.0), store_cfg.get("low_value_flat_duty", 0.0))
+                              store_cfg.get("duty_rate", 0.0), store_cfg.get("low_value_flat_duty"), dest_country,
+                              store_cfg.get("vat_included", False))
         item.taxes = taxes
         item.total_cost = round(p.price + (item.shipping or 0.0) + taxes, 2)
     return item
@@ -91,11 +92,12 @@ def refine_top(
     top: int = 10,
     workers: int = 5,
     fetch: Optional[Callable[[str, str], str]] = None,
+    dest_country: str = "PT",
 ) -> tuple[list[RankedProduct], dict[str, str]]:
     """Refina os `top` primeiros. Devolve (itens, erros por URL). Um erro numa loja não afeta as outras."""
     facts, errors = gather_facts(items, store_cfgs, top, workers, fetch)
     for item in items[:top]:
         f = facts.get(item.product.url)
         if f:
-            apply_facts(item, f, store_cfgs.get(item.product.store, {}))
+            apply_facts(item, f, store_cfgs.get(item.product.store, {}), dest_country)
     return items, errors

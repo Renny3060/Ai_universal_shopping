@@ -563,7 +563,7 @@ with tab_search:
         for _i in ranked:
             _f = st.session_state.get("facts", {}).get(_i.product.url)
             if _f:
-                apply_facts(_i, _f, STORES.get(_i.product.store, {}))
+                apply_facts(_i, _f, STORES.get(_i.product.store, {}), user.country)
 
         # ---------- Filtros dinâmicos (Agente 19): não voltam a pesquisar ----------
         opts = available_options(ranked)

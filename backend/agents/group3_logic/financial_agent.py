@@ -3,7 +3,7 @@ from backend.schemas.ranking import RankedProduct
 from backend.services.tax_calculator import calc_taxes
 
 
-def apply_costs(results: list[ProductResult], store_cfgs: dict) -> list[RankedProduct]:
+def apply_costs(results: list[ProductResult], store_cfgs: dict, user_country: str = "PT") -> list[RankedProduct]:
     out: list[RankedProduct] = []
     for r in results:
         cfg = store_cfgs.get(r.store, {})
@@ -36,7 +36,9 @@ def apply_costs(results: list[ProductResult], store_cfgs: dict) -> list[RankedPr
             shipping or 0.0,
             cfg.get("region", "PT"),
             cfg.get("duty_rate", 0.0),
-            cfg.get("low_value_flat_duty", 0.0),
+            cfg.get("low_value_flat_duty"),                 # None = direito fixo da UE em vigor
+            user_country,
+            cfg.get("vat_included", False),
         )
         warnings += notes
 

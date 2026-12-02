@@ -74,7 +74,9 @@ def save_results(results: list[ProductResult], store_cfgs: dict | None = None) -
                     r.price, shipping,
                     cfg.get("region", "EU"),
                     cfg.get("duty_rate", 0.0),
-                    cfg.get("low_value_flat_duty", 0.0),
+                    cfg.get("low_value_flat_duty"),
+                    "PT",                                   # o histórico é partilhado: fica no destino por defeito
+                    cfg.get("vat_included", False),
                 )
                 db.add(PriceHistory(
                     product_id=prod.id, price=r.price, shipping=shipping,
