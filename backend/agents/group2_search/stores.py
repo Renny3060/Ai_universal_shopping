@@ -227,6 +227,31 @@ STORES = {
         "country": "ES",
         "verticals": ["tech"],
     },
+    # ---- Moto e calçado (WooCommerce): seletores testados offline e ao vivo (2026-12-02) ----
+    "caparicapeles": {
+        "search_url": "https://caparicapeles.pt/?s={q}&post_type=product&dgwt_wcas=1",
+        "base_url": "https://caparicapeles.pt",
+        "delivers_pt": True,                      # loja portuguesa
+        "card": "li.product.type-product",
+        "title": "h2.woocommerce-loop-product__title",
+        "price": "span.price ins .woocommerce-Price-amount, span.price > .woocommerce-Price-amount",   # em promoção o preço atual está em <ins>
+        "link": "a.woocommerce-LoopProduct-link",
+        "image": "img",
+        "country": "PT",
+        "verticals": ["moto"],
+    },
+    "escapeshoes": {
+        "search_url": "https://www.escapeshoes.com/?s={q}&post_type=product&lang=pt-pt",
+        "base_url": "https://www.escapeshoes.com",
+        "delivers_pt": True,
+        "card": "div.product-small.box",
+        "title": "p.product-title a",
+        "price": "span.price ins .woocommerce-Price-amount, span.price > .woocommerce-Price-amount",
+        "link": "p.product-title a",
+        "image": "img",
+        "country": "PT",
+        "verticals": ["general"],
+    },
 }
 
 
