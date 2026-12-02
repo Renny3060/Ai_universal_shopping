@@ -594,12 +594,14 @@ with tab_search:
             f_days = k2.number_input(t("Entrega máx. (dias, 0 = sem limite)"), 0, 120, user.max_delivery_days or 0)
             f_warr = k3.number_input(t("Garantia mín. (meses, 0 = sem)"), 0, 120, user.min_warranty_months or 0)
             no_risk = st.checkbox(t("Esconder vendedores de risco alto"), value=True)
+            hide_oos = st.checkbox(t("Esconder artigos esgotados"), value=False,
+                                   help=t("Por defeito aparecem no fim da lista: há lojas que avisam quando voltam a ter stock."))
         ranked = apply_filters(ranked, FilterSpec(
             min_total=price_eur[0] if hi > lo else None, max_total=price_eur[1] if hi > lo else None,
             stores=f_stores, conditions=f_conditions, countries=f_countries,
             only_own_seller=only_own, only_known_shipping=only_ship, min_score=float(f_score), text=f_text,
             regions=f_regions, max_delivery_days=f_days or None, min_warranty_months=f_warr or None,
-            exclude_high_risk_vendors=no_risk,
+            exclude_high_risk_vendors=no_risk, hide_out_of_stock=hide_oos,
         ))
         ranked = sort_items(ranked, sort_key)
         hidden = total_found - len(ranked)

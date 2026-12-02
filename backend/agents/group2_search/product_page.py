@@ -15,6 +15,11 @@ from backend.utils.parsing import parse_price
 
 IN_STOCK_WORDS = ("instock", "limitedavailability", "onlineonly", "instoreonly", "presale", "preorder")
 OUT_WORDS = ("outofstock", "soldout", "discontinued")
+OUT_TEXT = re.compile(r"(esgotad|sem\s+stock|indispon[ií]vel|sin\s+stock|agotad|no\s+disponible|out\s+of\s+stock|sold\s+out|"
+                      r"[ée]puis[ée]|rupture|ausverkauft|nicht\s+(?:auf\s+lager|verf[uü]gbar)|non\s+disponibile|esaurito)", re.I)
+IN_TEXT = re.compile(r"(em\s+stock|dispon[ií]vel|en\s+stock|disponible|in\s+stock|en\s+stock|auf\s+lager|disponibile|"
+                     r"pronto\s+a\s+enviar|envio\s+imediato)", re.I)
+STOCK_AREA = re.compile(r"(stock|availab|disponib|estoque)", re.I)
 FREE_SHIPPING = re.compile(
     r"(portes?\s+gr[aá]tis|envio\s+gr[aá]tis|portes?\s+gratuitos?|envio\s+gratuito|free\s+(?:standard\s+)?(?:shipping|delivery)|"
     r"livraison\s+(?:gratuite|offerte)|versandkostenfrei|kostenloser\s+versand|env[ií]o\s+gratis|"
@@ -126,6 +131,22 @@ def read_product_page(html: str) -> PageFacts:
                 facts.in_stock, facts.sources["in_stock"] = False, "meta"
             elif any(w in avail for w in IN_STOCK_WORDS):
                 facts.in_stock, facts.sources["in_stock"] = True, "meta"
+
+    if facts.in_stock is None:
+        # Sem dados estruturados: só se confia em elementos cuja classe/id fala de stock ou disponibilidade e que são curtos
+        # (o texto de uma página inteira tem «esgotado» em produtos relacionados). Esgotado ganha a «disponível».
+        found: Optional[bool] = None
+        for el in soup.find_all(True, attrs={"class": STOCK_AREA}) + soup.find_all(True, attrs={"id": STOCK_AREA}):
+            txt = el.get_text(" ", strip=True)
+            if not txt or len(txt) > 60:
+                continue
+            if OUT_TEXT.search(txt):
+                found = False
+                break
+            if IN_TEXT.search(txt):
+                found = True
+        if found is not None:
+            facts.in_stock, facts.sources["in_stock"] = found, "texto"
 
     if facts.shipping is None:
         text = soup.get_text(" ", strip=True)

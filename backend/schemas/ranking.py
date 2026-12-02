@@ -22,6 +22,7 @@ class RankedProduct(BaseModel):
     store_region: Optional[str] = None
     vendor_risk: Optional[str] = None
     vendor_note: Optional[str] = None
+    stock_confirmed: bool = False         # a página do produto confirmou que há stock (botão «Confirmar stock e portes»)
 
 
 class RejectedProduct(BaseModel):

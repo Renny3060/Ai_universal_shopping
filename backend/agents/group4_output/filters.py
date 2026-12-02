@@ -30,6 +30,7 @@ class FilterSpec:
     max_delivery_days: Optional[int] = None     # itens sem prazo conhecido ficam de fora
     min_warranty_months: Optional[int] = None   # itens com garantia desconhecida ficam de fora
     exclude_high_risk_vendors: bool = False
+    hide_out_of_stock: bool = False                          # por defeito os esgotados aparecem (há lojas com aviso de reposição)
     regions: list[str] = field(default_factory=list)   # PT / EU / US / WORLD; vazio = todas
     text: str = ""                                           # palavras que têm de estar no título
 
@@ -65,6 +66,8 @@ def _matches(item: RankedProduct, spec: FilterSpec) -> bool:
         return False
     if spec.exclude_high_risk_vendors and item.vendor_risk == "high":
         return False
+    if spec.hide_out_of_stock and not p.in_stock:
+        return False
     if spec.regions and item.store_region and item.store_region not in _expand_regions(spec.regions):
         return False
     title = p.title.lower()
@@ -79,12 +82,13 @@ def apply_filters(items: list[RankedProduct], spec: FilterSpec) -> list[RankedPr
 
 def sort_items(items: list[RankedProduct], key: str = "best_value") -> list[RankedProduct]:
     """Ordenação estável; chave desconhecida levanta ValueError (evita falhas silenciosas)."""
+    sold_out = lambda i: not i.product.in_stock          # noqa: E731 - esgotados no fim, mas visíveis
     if key == "best_value":
-        return sorted(items, key=lambda i: (-i.score, i.total_cost))
+        return sorted(items, key=lambda i: (sold_out(i), -i.score, i.total_cost))
     if key == "cheapest":
-        return sorted(items, key=lambda i: (i.total_cost, -i.score))
+        return sorted(items, key=lambda i: (sold_out(i), i.total_cost, -i.score))
     if key == "price_desc":
-        return sorted(items, key=lambda i: (-i.total_cost, -i.score))
+        return sorted(items, key=lambda i: (sold_out(i), -i.total_cost, -i.score))
     if key == "store":
         return sorted(items, key=lambda i: (i.product.store, i.total_cost))
     if key == "title":

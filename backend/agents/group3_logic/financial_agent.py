@@ -2,6 +2,8 @@ from backend.schemas.product import ProductResult
 from backend.schemas.ranking import RankedProduct
 from backend.services.tax_calculator import calc_taxes
 
+OUT_OF_STOCK_WARNING = "Esgotado na loja: vê na página se podes pedir aviso de reposição."
+
 
 def apply_costs(results: list[ProductResult], store_cfgs: dict, user_country: str = "PT") -> list[RankedProduct]:
     out: list[RankedProduct] = []
@@ -27,6 +29,9 @@ def apply_costs(results: list[ProductResult], store_cfgs: dict, user_country: st
             warnings.append(
                 f"Vendido por {r.seller_name} (vendedor externo): portes e prazo podem diferir da loja."
             )
+
+        if not r.in_stock:
+            warnings.append(OUT_OF_STOCK_WARNING)
 
         if cfg.get("private_listings"):
             warnings.append("Anúncio de particular: garantia e devolução não garantidas.")

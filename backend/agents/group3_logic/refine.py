@@ -34,11 +34,16 @@ def apply_facts(item: RankedProduct, facts: PageFacts, store_cfg: dict, dest_cou
         item.warnings.append(f"Portes na página ({shipping:.2f} €) diferem do estimado ({item.shipping:.2f} €).")
 
     if facts.in_stock is False:
-        item.product = p.model_copy(update={"in_stock": False})
-        item.warnings.append("Indisponível na página do produto (esgotado).")
-        item.score = max(0.0, item.score - 50.0)
+        item.stock_confirmed = False
+        if p.in_stock:                           # a listagem dizia que havia: corrige
+            item.product = p.model_copy(update={"in_stock": False})
+            item.warnings.append("Indisponível na página do produto (esgotado).")
+            item.score = max(0.0, item.score - 50.0)
     elif facts.in_stock is True:
-        item.warnings = [w for w in item.warnings if "indispon" not in w.lower()]
+        item.stock_confirmed = True
+        if not p.in_stock:                       # a listagem estava desatualizada: voltou a haver stock
+            item.product = p.model_copy(update={"in_stock": True})
+        item.warnings = [w for w in item.warnings if "indispon" not in w.lower() and not w.startswith("Esgotado na loja")]
 
     if facts.delivery_days is not None:
         item.delivery_days, item.delivery_estimated = facts.delivery_days, False

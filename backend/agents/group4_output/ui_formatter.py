@@ -29,6 +29,7 @@ def to_rows(items: list[RankedProduct]) -> list[dict]:
             "Risco vendedor": RISK_LABELS.get(i.vendor_risk or "unknown", "Desconhecido"),
             "Vendedor": p.seller_name,
             "Estado": CONDITION_LABELS.get(p.condition, p.condition),
+            "Stock": "Esgotado" if not p.in_stock else ("Confirmado" if i.stock_confirmed else ""),
             "Seguro": "🔒" if safe else "⚠️",
             "Título": p.title,
             "Imagem": p.image_url,

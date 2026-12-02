@@ -119,12 +119,17 @@ def card_html(row: dict, flags: Optional[list[str]] = None) -> str:
         pills.insert(0, _pill(row["Histórico"], "good" if row.get("Histórico tom") == "good" else "rose"))
     if row.get("Pouco relevante"):
         pills.insert(0, _pill(t("Pode não ser o que pediste"), "amber"))
+    if row.get("Stock") == "Esgotado":
+        pills.insert(0, _pill(t("De momento sem stock"), "rose"))
+    elif row.get("Stock") == "Confirmado":
+        pills.insert(0, _pill(t("Em stock confirmado"), "good"))
     pills.append(_pill(t("Link seguro"), "good") if row.get("Seguro") == "🔒" else _pill(t("Verifica o link antes de comprar"), "rose"))
     seller = row.get("Vendedor")
     seller_html = f'<div class="uas-seller">{esc(t("Vendido por {nome}", nome=seller))}</div>' if seller else ""
 
     cta = (f'<a class="uas-cta" href="{esc(href)}" target="_blank" rel="noopener noreferrer nofollow sponsored">{esc(t("Ver na loja"))}</a>'
            if href else f'<span class="uas-cta off">{esc(t("Link indisponível"))}</span>')
+    restock = f'<div class="uas-break">{esc(t("Vê na loja se podes pedir aviso quando voltar a haver stock."))}</div>' if row.get("Stock") == "Esgotado" else ""
     breakdown = f'<div class="uas-break">{esc(t("Preço {valor}", valor=fmt_eur(price)))}</div>' if price is not None and total is not None and shipping != 0 else ""
     return (
         '<article class="uas-card">'
@@ -134,6 +139,7 @@ def card_html(row: dict, flags: Optional[list[str]] = None) -> str:
         f'<div class="uas-title" role="heading" aria-level="3" title="{title}">{title}</div>'
         f'<div class="uas-price"><span class="uas-total">{esc(fmt_eur(total))}</span>{ship}</div>'
         f"{breakdown}"
+        f"{restock}"
         f'<div class="uas-pills">{"".join(pills)}</div>'
         f"{seller_html}"
         f"{cta}"
