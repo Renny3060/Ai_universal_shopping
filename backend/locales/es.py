@@ -110,6 +110,7 @@ CATALOG = {
     "sem resultados": "sin resultados",
     "Primeiros resultados (ainda por validar)": "Primeros resultados (aún sin validar)",
     "e mais {n} artigos a chegar": "y {n} artículos más en camino",
+    "Já há uma pesquisa em curso. Espera que termine.": "Ya hay una búsqueda en curso. Espera a que termine.",
     "falhou": "falló",
     "Lojas concluídas; a validar os resultados...": "Tiendas terminadas; validando los resultados...",
     "Custo total ({moeda})": "Coste total ({moeda})",

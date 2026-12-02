@@ -1,7 +1,10 @@
 import asyncio
+import contextvars
 import hashlib
 import json
+import logging
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -372,6 +375,121 @@ st.markdown(ui.top_html(_n_stores), unsafe_allow_html=True)
 tab_search, tab_top, tab_fav = st.tabs([t("Pesquisar"), t("Maiores lojas"), t("Favoritos")])
 
 # =====================================================================
+# Pesquisa numa thread própria: o Streamlit interrompe o script quando se mexe em qualquer widget (outro separador,
+# filtros, favoritos). Se a pesquisa corresse no script, perdia-se. Na thread sobrevive; a interface só mostra o avanço.
+# =====================================================================
+class SearchJob:
+    """Estado de uma pesquisa em curso. Só a thread escreve; o fragmento só lê."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.done = 0
+        self.total = 0
+        self.recent: list[tuple[str, int, str | None]] = []     # (loja, artigos, erro) das últimas lojas
+        self.items: list = []                                   # artigos relevantes já chegados (streaming)
+        self.stage = "stores"                                   # stores -> validating
+        self.payload: dict | None = None
+        self.error: str | None = None
+        self.finished = False
+
+
+def _run_search_job(job: SearchJob, text: str, *, excluded: list, use_cache: bool, vertical_choice: str,
+                    regions: list | None, home_country: str, owner: str) -> None:
+    """Corpo da pesquisa (thread). Não toca em `st.*`: isso só é permitido no script."""
+    try:
+        with search_slot() as got:
+            if not got:
+                job.error = "busy"
+                return
+
+            def on_progress(store: str, n_items: int, error: str | None, done: int, total: int) -> None:
+                job.done, job.total = done, total
+                job.recent = (job.recent + [(store, n_items, error)])[-3:]
+
+            def on_items(store: str, items: list) -> None:
+                job.items = job.items + items
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                g1_future = pool.submit(run_group1, text)     # LLM em paralelo com o scraping
+                req = parse_request(text)     # regras instantâneas: termo, orçamento, estado, marca...
+                term = req.term
+                eq = None
+                if req.needs_llm_term:
+                    eq = g1_future.result()
+                    term = clean_search_term(" ".join(eq.query.keywords[:3])) or term
+                hint = category_hint(term, text)
+                if vertical_choice == "auto":
+                    vertical = detect_vertical(text)
+                elif vertical_choice == "all":
+                    vertical = None
+                else:
+                    vertical = vertical_choice
+                results, errors = search_all(term, excluded=excluded, use_cache=use_cache, hint=hint, vertical=vertical,
+                                             regions=regions, home_country=home_country,
+                                             on_progress=on_progress, on_items=on_items)
+                job.stage = "validating"
+                eq = eq or g1_future.result()
+                req, specs = finalize_request(req, eq)
+            if infer_wanted_category(term):
+                budget_max = req.max_budget
+                titles = [r.title for r in sorted(results, key=lambda r: r.price) if not (budget_max and r.price > budget_max)]
+                classify_titles(titles)
+            with SessionLocal() as _db:
+                log_search(_db, text, len(results), owner=owner)
+            job.payload = {
+                "eq": eq, "request": req, "specs": specs, "term": term, "results": results, "errors": errors,
+                "llm_failed": G1_RUN["llm_failed"], "vertical": vertical, "query": text,
+            }
+    except Exception:                    # noqa: BLE001 - uma falha numa loja/LLM/BD não pode deixar a página só com um traceback
+        logging.getLogger("uas.search").exception("pesquisa falhou")
+        job.error = "failed"
+    finally:
+        job.finished = True
+
+
+def _start_search_job(text: str) -> None:
+    st.session_state["search_id"] = time.time()
+    st.session_state["facts"] = {}          # factos de páginas de produtos são da pesquisa anterior
+    st.session_state["facts_errors"] = {}
+    job = SearchJob(text)
+    st.session_state["job"] = job
+    threading.Thread(
+        target=contextvars.copy_context().run,
+        args=(_run_search_job, job, text),
+        kwargs=dict(excluded=list(excluded), use_cache=use_cache, vertical_choice=vertical_choice,
+                    regions=user.regions or None, home_country=user.country, owner=OWNER),
+        daemon=True, name="pesquisa",
+    ).start()
+
+
+@st.fragment(run_every=1)
+def _job_view() -> None:
+    """Mostra o avanço da pesquisa em curso e, quando termina, passa o resultado para o estado da sessão."""
+    job = st.session_state.get("job")
+    if job is None:
+        return
+    if job.finished:
+        st.session_state.pop("job", None)
+        if job.error:
+            st.session_state["job_error"] = job.error
+        else:
+            st.session_state["search"] = job.payload
+        st.rerun()
+        return
+    validating = job.stage == "validating"
+    with st.status(t("Lojas concluídas; a validar os resultados...") if validating else t("A pesquisar nas lojas..."),
+                   expanded=True):
+        st.progress(1.0 if validating else job.done / max(job.total, 1),
+                    text=t("{done}/{total} lojas", done=job.done, total=job.total) if job.total else t("A preparar o pedido..."))
+        if job.items:
+            st.markdown(ui.live_preview_html(job.items), unsafe_allow_html=True)
+        if job.recent:
+            def _mark(n: int, err: str | None) -> str:
+                return t("{n} artigos", n=n) if n else (t("sem resultados") if err == NO_RESULTS else t("falhou"))
+            st.caption(" · ".join(f"{store}: {_mark(n, err)}" for store, n, err in job.recent))
+
+
+# =====================================================================
 # Separador: Pesquisa
 # =====================================================================
 with tab_search:
@@ -393,82 +511,28 @@ with tab_search:
                     _col.button(_q, key=f"rc-{hashlib.md5(_q.encode()).hexdigest()[:8]}", on_click=_pick_example, args=(_q,))
     go = submitted or st.session_state.pop("_go", False)
 
-    def run_search_ui(text: str) -> None:
-        st.session_state["search_id"] = time.time()
-        st.session_state["facts"] = {}          # factos de páginas de produtos são da pesquisa anterior
-        st.session_state["facts_errors"] = {}
-        status = st.status(t("A pesquisar nas lojas..."), expanded=True)
-        bar = status.progress(0.0, text=t("A preparar o pedido..."))
-        live = status.empty()                  # streaming: artigos das lojas que já responderam (sem esperar pelo LLM)
-        live_items: list = []
-        feed = status.empty()
-        seen_lines: list[str] = []
-
-        def on_items(store: str, items: list) -> None:
-            live_items.extend(items)
-            live.markdown(ui.live_preview_html(live_items), unsafe_allow_html=True)
-
-        def on_progress(store: str, n_items: int, error: str | None, done: int, total: int) -> None:
-            """Chamada a cada loja que termina (na thread do script, por isso pode atualizar a interface)."""
-            bar.progress(done / max(total, 1), text=t("{done}/{total} lojas", done=done, total=total))
-            mark = t("{n} artigos", n=n_items) if n_items else (t("sem resultados") if error == NO_RESULTS else t("falhou"))
-            seen_lines.append(f"**{store}**: {mark}" if n_items else f"{store}: {mark}")
-            feed.caption(" · ".join(seen_lines[-3:]))
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            g1_future = pool.submit(run_group1, text)     # LLM em paralelo com o scraping
-            req = parse_request(text)     # regras instantâneas: termo, orçamento, estado, marca...
-            term = req.term
-            eq = None
-            if req.needs_llm_term:
-                eq = g1_future.result()
-                term = clean_search_term(" ".join(eq.query.keywords[:3])) or term
-            hint = category_hint(term, text)
-            if vertical_choice == "auto":
-                vertical = detect_vertical(text)
-            elif vertical_choice == "all":
-                vertical = None
-            else:
-                vertical = vertical_choice
-            results, errors = search_all(term, excluded=excluded, use_cache=use_cache, hint=hint, vertical=vertical,
-                                         regions=user.regions or None, home_country=user.country, on_progress=on_progress,
-                                         on_items=on_items)
-            bar.progress(1.0, text=t("Lojas concluídas; a validar os resultados..."))
-            eq = eq or g1_future.result()
-            req, specs = finalize_request(req, eq)
-        if infer_wanted_category(term):
-            budget_max = req.max_budget
-            titles = [r.title for r in sorted(results, key=lambda r: r.price) if not (budget_max and r.price > budget_max)]
-            classify_titles(titles)
-        live.empty()                           # a lista final (filtrada e ordenada) aparece logo abaixo
-        status.update(label=t("Pesquisa concluída: {n} artigos encontrados", n=len(results)), state="complete", expanded=False)
-        with SessionLocal() as _db:
-            log_search(_db, text, len(results), owner=OWNER)
-        st.session_state["search"] = {
-            "eq": eq, "request": req, "specs": specs, "term": term, "results": results, "errors": errors,
-            "llm_failed": G1_RUN["llm_failed"], "vertical": vertical, "query": text,
-        }
+    _job_err = st.session_state.pop("job_error", None)
+    if _job_err == "busy":
+        st.warning(t("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes."))
+    elif _job_err:
+        st.error(t("A pesquisa falhou por um erro inesperado. Tenta de novo daqui a instantes."))
 
     if go and text.strip():
         if len(text) > settings.max_query_chars:
             st.error(t("O pedido é demasiado longo (máximo {n} caracteres).", n=settings.max_query_chars))
+        elif "job" in st.session_state:
+            st.info(t("Já há uma pesquisa em curso. Espera que termine."))
         elif not (_decision := check_search(OWNER)).ok:
             st.warning(t_dyn(_decision.reason) + " " + t("Tenta de novo daqui a {s} segundos.", s=_decision.retry_after_s))
         else:
-            with search_slot() as _got:
-                if not _got:
-                    st.warning(t("O servidor está ocupado com outras pesquisas. Tenta de novo daqui a instantes."))
-                else:
-                    try:
-                        run_search_ui(text)
-                    except Exception:                    # noqa: BLE001 - uma falha numa loja/LLM/BD não pode deixar a página só com um traceback
-                        import logging
-                        logging.getLogger("uas.search").exception("pesquisa falhou")
-                        st.error(t("A pesquisa falhou por um erro inesperado. Tenta de novo daqui a instantes."))
+            _start_search_job(text)
+    if "job" in st.session_state:
+        _job_view()
 
     # ---------- Resultados (re-ordenados sem voltar a pesquisar) ----------
-    data = st.session_state.get("search")
-    if not data:
+    _running = "job" in st.session_state
+    data = None if _running else st.session_state.get("search")
+    if not data and not _running:
         st.markdown(ui.values_html(), unsafe_allow_html=True)
     if data:
         eq, term = data["eq"], data["term"]
